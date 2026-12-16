@@ -129,7 +129,7 @@ async Task LogAsync(string text)
     await SendToWidget(new ValueSet { ["Log"] = text });
 }
 
-string RunAndCapture(string exe, IEnumerable<string> arguments, int timeoutMs = 30000, out int exitCode)
+string RunAndCapture(string exe, IEnumerable<string> arguments, int timeoutMs, out int exitCode)
 {
     var psi = new ProcessStartInfo(exe)
     {
