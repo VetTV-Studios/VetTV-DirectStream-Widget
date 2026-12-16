@@ -1,0 +1,189 @@
+# Azure Pipelines CI/CD for VetTV Direct Stream Widget
+#
+# Runs automated xUnit tests, verifies the Microsoft Partner Center Store
+# identity, bundles SHA256-verified FFmpeg 7.1.1, builds the self-contained
+# StreamerHost (.NET 8) and unsigned UWP Store package (.msixupload), verifies
+# ffmpeg.exe inside the bundle, publishes Azure build artifacts, and optionally
+# uploads release assets to GitHub Releases on v* tags when GITHUB_TOKEN is set.
+#
+# Setup in Azure DevOps:
+#   1. Pipelines -> New pipeline -> GitHub -> VetTV-Studios/VetTV-DirectStream-Widget
+#      -> Existing Azure Pipelines YAML file -> /azure-pipelines.yml
+#   2. (Optional, for automatic GitHub Release uploads on v* tags)
+#      Add a secret pipeline variable named GITHUB_TOKEN with repo/contents:write scope.
+
+trigger:
+  branches:
+    include:
+      - main
+  tags:
+    include:
+      - v*
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'windows-2022'
+
+variables:
+  buildConfiguration: 'Release'
+  buildPlatform: 'x64'
+
+steps:
+  - checkout: self
+    fetchDepth: 0
+
+  - task: UseDotNet@2
+    displayName: 'Install .NET 8 SDK'
+    inputs:
+      packageType: 'sdk'
+      version: '8.0.x'
+
+  - task: PowerShell@2
+    displayName: 'Run unit tests (StreamerHost.Tests)'
+    inputs:
+      targetType: 'inline'
+      script: |
+        $ErrorActionPreference = "Stop"
+        dotnet test StreamerHost.Tests\StreamerHost.Tests.csproj `
+          -c $(buildConfiguration) `
+          --verbosity normal `
+          --logger "trx;LogFileName=streamerhost-tests.trx" `
+          --results-directory "$(Agent.TempDirectory)\TestResults"
+
+  - task: PublishTestResults@2
+    displayName: 'Publish xUnit test results'
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFormat: 'VSTest'
+      testResultsFiles: '$(Agent.TempDirectory)\TestResults\*.trx'
+      failTaskOnFailedTests: true
+
+  - task: PowerShell@2
+    displayName: 'Verify Microsoft Store identity in manifest'
+    inputs:
+      targetType: 'inline'
+      script: |
+        $ErrorActionPreference = "Stop"
+        [xml]$m = Get-Content DirectStreamWidget\Package.appxmanifest
+        $id = $m.Package.Identity
+        if ($id.Name -ne '65128fromeister2009.VetTVDirectStream') {
+          throw "Manifest Identity Name '$($id.Name)' does not match Partner Center."
+        }
+        if ($id.Publisher -ne 'CN=FDC0BAA2-3C8B-4D81-BC95-81C9D1954673') {
+          throw "Manifest Publisher '$($id.Publisher)' does not match Partner Center."
+        }
+        if ($m.Package.Properties.PublisherDisplayName -ne 'Vet GamingTV') {
+          throw "PublisherDisplayName does not match Partner Center."
+        }
+        Write-Host "Store identity OK: $($id.Name) / $($id.Publisher) / v$($id.Version)"
+
+  - task: PowerShell@2
+    displayName: 'Bundle pinned FFmpeg 7.1.1 (SHA256-verified)'
+    inputs:
+      filePath: 'scripts\Get-BundledFfmpeg.ps1'
+
+  - task: VSBuild@1
+    displayName: 'Restore solution NuGet packages'
+    inputs:
+      solution: 'XboxGameBarDirectStreamWidget.sln'
+      platform: '$(buildPlatform)'
+      configuration: '$(buildConfiguration)'
+      msbuildArgs: '/t:Restore'
+
+  - task: PowerShell@2
+    displayName: 'Publish self-contained StreamerHost (win-x64)'
+    inputs:
+      targetType: 'inline'
+      script: |
+        $ErrorActionPreference = "Stop"
+        dotnet publish StreamerHost\StreamerHost.csproj -c $(buildConfiguration) -r win-x64 --self-contained true
+
+  - task: VSBuild@1
+    displayName: 'Build unsigned Store upload package (.msixupload)'
+    inputs:
+      solution: 'DirectStreamWidget\DirectStreamWidget.csproj'
+      platform: '$(buildPlatform)'
+      configuration: '$(buildConfiguration)'
+      msbuildArgs: >-
+        /p:AppxPackageDir="$(Build.ArtifactStagingDirectory)\msix\\"
+        /p:GenerateAppxPackageOnBuild=true
+        /p:UapAppxPackageBuildMode=StoreUpload
+        /p:AppxBundle=Always
+        /p:AppxBundlePlatforms=x64
+        /p:AppxPackageSigningEnabled=false
+
+  - task: PowerShell@2
+    displayName: 'Verify .msixupload contents and generate SHA256SUMS.txt'
+    inputs:
+      targetType: 'inline'
+      script: |
+        $ErrorActionPreference = "Stop"
+        $msixDir = Join-Path "$(Build.ArtifactStagingDirectory)" "msix"
+        $uploads = @(Get-ChildItem -Path $msixDir -Filter *.msixupload -Recurse)
+        if ($uploads.Count -ne 1) {
+          throw "Expected exactly one .msixupload; found $($uploads.Count)."
+        }
+        $uploadFile = $uploads[0]
+        Write-Host "Upload package: $($uploadFile.FullName) ($([math]::Round($uploadFile.Length / 1MB, 1)) MB)"
+
+        # Unpack .msixupload -> .msixbundle -> .msix and confirm real ffmpeg.exe is bundled.
+        $stage = Join-Path "$(Agent.TempDirectory)" "verify-pkg"
+        New-Item -ItemType Directory -Force $stage | Out-Null
+        Copy-Item $uploadFile.FullName (Join-Path $stage "upload.zip")
+        Expand-Archive (Join-Path $stage "upload.zip") (Join-Path $stage "upload") -Force
+        $bundle = Get-ChildItem (Join-Path $stage "upload") -Filter *.msixbundle -Recurse | Select-Object -First 1
+        if (-not $bundle) { throw "No .msixbundle inside the .msixupload." }
+        Copy-Item $bundle.FullName (Join-Path $stage "bundle.zip")
+        Expand-Archive (Join-Path $stage "bundle.zip") (Join-Path $stage "bundle") -Force
+        $pkg = Get-ChildItem (Join-Path $stage "bundle") -Filter *.msix -Recurse | Select-Object -First 1
+        if (-not $pkg) { throw "No .msix inside the bundle." }
+        Copy-Item $pkg.FullName (Join-Path $stage "pkg.zip")
+        Expand-Archive (Join-Path $stage "pkg.zip") (Join-Path $stage "pkg") -Force
+        $ffmpeg = Join-Path $stage "pkg\StreamerHost\ffmpeg.exe"
+        if (-not (Test-Path $ffmpeg)) { throw "Bundled StreamerHost\ffmpeg.exe is missing from the package." }
+        $ffmpegSize = (Get-Item $ffmpeg).Length
+        Write-Host "Bundled ffmpeg.exe in package: $([math]::Round($ffmpegSize / 1MB, 1)) MB"
+        if ($ffmpegSize -lt 80MB) { throw "Bundled ffmpeg.exe is truncated or wrong." }
+
+        $leaks = @(Get-ChildItem -Path $msixDir -Include *.pfx,*.cer -Recurse)
+        if ($leaks.Count -ne 0) {
+          throw "Signing material must never ship in the Store artifact."
+        }
+
+        $releaseDir = Join-Path "$(Build.ArtifactStagingDirectory)" "release"
+        New-Item -ItemType Directory -Force $releaseDir | Out-Null
+        $stagedUpload = Join-Path $releaseDir $uploadFile.Name
+        Copy-Item $uploadFile.FullName $stagedUpload -Force
+        $hash = (Get-FileHash -Path $stagedUpload -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$hash  $($uploadFile.Name)" | Set-Content -Path (Join-Path $releaseDir "SHA256SUMS.txt") -Encoding ascii
+        Get-Content (Join-Path $releaseDir "SHA256SUMS.txt")
+
+  - task: PublishBuildArtifacts@1
+    displayName: 'Publish DirectStreamWidget-StoreUpload artifact'
+    inputs:
+      PathtoPublish: '$(Build.ArtifactStagingDirectory)\release'
+      ArtifactName: 'DirectStreamWidget-StoreUpload'
+      publishLocation: 'Container'
+
+  - task: PowerShell@2
+    displayName: 'Upload release assets to GitHub Release (on v* tags when GITHUB_TOKEN is set)'
+    condition: and(succeeded(), startsWith(variables['Build.SourceBranch'], 'refs/tags/v'))
+    env:
+      GH_TOKEN: $(GITHUB_TOKEN)
+    inputs:
+      targetType: 'inline'
+      script: |
+        $ErrorActionPreference = "Stop"
+        if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN) -or $env:GH_TOKEN -eq '$(GITHUB_TOKEN)') {
+          Write-Host "##vso[task.logissue type=warning]GITHUB_TOKEN pipeline secret is not set; skipping automatic GitHub Release upload. Download the .msixupload from Azure build artifacts instead."
+          exit 0
+        }
+        $tag = "$(Build.SourceBranchName)"
+        $releaseDir = Join-Path "$(Build.ArtifactStagingDirectory)" "release"
+        $assets = Get-ChildItem -Path $releaseDir -File | Select-Object -ExpandProperty FullName
+        gh release upload $tag @assets -R VetTV-Studios/VetTV-DirectStream-Widget --clobber
+        Write-Host "Uploaded release assets to GitHub Release $tag."

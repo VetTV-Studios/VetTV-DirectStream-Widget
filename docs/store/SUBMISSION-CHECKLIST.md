@@ -11,10 +11,8 @@ Everything Partner Center asks for, in one place. Package identity
 
 ## 1. Get the upload package
 
-1. GitHub > Actions > **Build, Test & Store Package** > Run workflow
-   (or push a `v*` tag). It runs `StreamerHost.Tests`, verifies the manifest
-   identity, bundles the pinned SHA256-verified ffmpeg, and builds the
-   unsigned upload bundle.
+1. **Azure Pipelines (`azure-pipelines.yml`):** Create a pipeline in Azure DevOps pointing at `/azure-pipelines.yml` (runs on `windows-2022`). It runs `StreamerHost.Tests`, verifies the manifest identity, bundles SHA256-verified FFmpeg 7.1.1, builds the unsigned `.msixupload`, and publishes the `DirectStreamWidget-StoreUpload` artifact (and uploads to GitHub Releases on `v*` tags when `GITHUB_TOKEN` is set).
+   - *Alternatives:* Run `.\scripts\Build-StorePackage.ps1` locally on Windows (Visual Studio 2022 UWP + .NET 8 SDK), or run GitHub > Actions > **Build, Test & Store Package**.
 2. Download the `DirectStreamWidget-StoreUpload` artifact (or grab it from
    the GitHub Release). It must contain exactly one `.msixupload` (the
    workflow unpacks it and verifies the bundled `ffmpeg.exe` inside is intact).

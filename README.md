@@ -12,7 +12,7 @@
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-8b5cf6?style=flat-square)](INSTALL.md)
 [![License](https://img.shields.io/github/license/VetTV-Studios/VetTV-DirectStream-Widget?style=flat-square)](LICENSE)
 
-[**Website & Interactive Simulator**](https://vettv-studios.github.io/VetTV-DirectStream-Widget/) · [**Release v1.0.0**](https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/releases/latest) · [**Install Guide**](INSTALL.md) · [**Changelog**](CHANGELOG.md) · [**Privacy Policy**](https://vettv-studios.github.io/VetTV-DirectStream-Widget/PRIVACY.html)
+[**Product Page (vettvstudios.com)**](https://www.vettvstudios.com/direct-stream) · [**Interactive Docs**](https://vettv-studios.github.io/VetTV-DirectStream-Widget/) · [**Release v1.0.0**](https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/releases/latest) · [**Install Guide**](INSTALL.md) · [**Changelog**](CHANGELOG.md) · [**Privacy Policy**](https://vettv-studios.github.io/VetTV-DirectStream-Widget/PRIVACY.html)
 
 </div>
 
@@ -106,7 +106,7 @@ dotnet publish StreamerHost\StreamerHost.csproj -c Release -r win-x64 --self-con
 # 4. Open XboxGameBarDirectStreamWidget.sln, build Release | x64, Deploy DirectStreamWidget, then press Win+G
 ```
 
-For Microsoft Store submission packaging, see [docs/store/SUBMISSION-CHECKLIST.md](docs/store/SUBMISSION-CHECKLIST.md).
+For Microsoft Store submission packaging, see [docs/store/SUBMISSION-CHECKLIST.md](docs/store/SUBMISSION-CHECKLIST.md) — you can build via **Azure Pipelines** (`azure-pipelines.yml`), **GitHub Actions** (`.github/workflows/store-package.yml`), or locally in one command with `.\scripts\Build-StorePackage.ps1`.
 
 ---
 
