@@ -3,6 +3,12 @@
 All notable changes to **VetTV Direct Stream Widget** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Extracted the Node/Stripe storefront starter (`studio-checkout/`) into its own standalone repository at [VetTV-Studios/vettv-studio-checkout](https://github.com/VetTV-Studios/vettv-studio-checkout) (with full git history preserved) to keep this repository focused on the Windows Xbox Game Bar widget and eliminate Node Dependabot alerts here.
+- Removed the legacy unreleased `v1.2.0` git tag so tags and releases align cleanly with `v1.0.0`.
+
 ## [1.0.0] - 2026-12-16
 
 First official public release of **VetTV Direct Stream Widget** for Xbox Game Bar (`Win+G`).

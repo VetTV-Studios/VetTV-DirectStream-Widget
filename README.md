@@ -123,4 +123,5 @@ For Microsoft Store submission packaging, see [docs/store/SUBMISSION-CHECKLIST.m
 
 - **Privacy Policy:** [PRIVACY.md](PRIVACY.md) · [Web Version](https://vettv-studios.github.io/VetTV-DirectStream-Widget/PRIVACY.html)
 - **Third-Party Notices:** [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) (FFmpeg 7.1.1 GPLv3 + Xbox Game Bar SDK)
+- **Related Repositories:** [VetTV Studios Checkout](https://github.com/VetTV-Studios/vettv-studio-checkout) *(standalone Stripe storefront starter, previously in `studio-checkout/`)*
 - **License:** [MIT](LICENSE) — Copyright &copy; 2026 VetTV Studios
