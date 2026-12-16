@@ -1,20 +1,44 @@
 <Application
     x:Class="DirectStreamWidget.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark">
     <Application.Resources>
         <ResourceDictionary>
-            <!-- VH neon branding (README): #0E0520 bg, #00D9FF cyan, #FF2E9A pink -->
-            <SolidColorBrush x:Key="VetTVBackgroundBrush" Color="#0E0520" />
+            <!-- VetTV neon broadcast palette: #0B0418 void, #150B2E card, #00D9FF cyan, #FF2E9A magenta -->
+            <SolidColorBrush x:Key="VetTVBackgroundBrush" Color="#0B0418" />
+            <SolidColorBrush x:Key="VetTVCardBrush" Color="#150B2E" />
+            <SolidColorBrush x:Key="VetTVBorderBrush" Color="#2C1A59" />
             <SolidColorBrush x:Key="VetTVCyanBrush" Color="#00D9FF" />
             <SolidColorBrush x:Key="VetTVPinkBrush" Color="#FF2E9A" />
-            <SolidColorBrush x:Key="VetTVRed" Color="#FF1A1A" />
+            <SolidColorBrush x:Key="VetTVRed" Color="#E5294C" />
+            <SolidColorBrush x:Key="VetTVMutedBrush" Color="#A69EC4" />
+
             <Style x:Key="PrimaryButton" TargetType="Button">
                 <Setter Property="Background" Value="{StaticResource VetTVPinkBrush}" />
                 <Setter Property="Foreground" Value="White" />
                 <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Padding" Value="12,8" />
+                <Setter Property="Padding" Value="14,10" />
+                <Setter Property="CornerRadius" Value="8" />
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+
+            <Style x:Key="StopButton" TargetType="Button">
+                <Setter Property="Background" Value="{StaticResource VetTVRed}" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Padding" Value="14,10" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+
+            <Style x:Key="SecondaryButton" TargetType="Button">
+                <Setter Property="Background" Value="#1E1140" />
+                <Setter Property="BorderBrush" Value="{StaticResource VetTVBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="10,4" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

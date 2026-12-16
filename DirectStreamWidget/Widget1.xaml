@@ -5,117 +5,156 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     mc:Ignorable="d"
-    Background="#0E0520">
+    NavigationCacheMode="Required"
+    Background="{StaticResource VetTVBackgroundBrush}">
 
-    <Grid Padding="16">
+    <Grid Padding="14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Header / status -->
-        <Grid Grid.Row="0" Margin="0,0,0,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Ellipse x:Name="StatusLight" Grid.Column="0" Width="12" Height="12"
-                     Fill="Gray" VerticalAlignment="Center" Margin="0,0,8,0" />
-            <TextBlock Grid.Column="1" VerticalAlignment="Center">
-                <Run Text="DIRECT STREAM" FontWeight="Bold" Foreground="#00D9FF" />
-                <Run Text="  -  " Foreground="Gray" />
-                <Run x:Name="StatusText" Text="Idle" Foreground="White" />
-            </TextBlock>
-            <Button Grid.Column="2" Content="&#xE713;" FontFamily="Segoe MDL2 Assets"
-                    Click="OnSettingsClick" Background="Transparent" Foreground="White"
-                    AutomationProperties.Name="Settings" />
-        </Grid>
-
-        <!-- Platform + destination -->
-        <StackPanel Grid.Row="1" Spacing="8" Margin="0,0,0,12">
-            <ComboBox x:Name="PlatformBox" Header="Platform" HorizontalAlignment="Stretch"
-                      SelectionChanged="OnPlatformChanged" />
-            <TextBox x:Name="RtmpUrlBox" Header="RTMP URL" PlaceholderText="rtmp://ingest.vettv.com/live" />
-            <PasswordBox x:Name="StreamKeyBox" Header="Stream key" />
-        </StackPanel>
-
-        <!-- Quality + encoder -->
-        <StackPanel Grid.Row="2" Spacing="8" Margin="0,0,0,12">
-            <ComboBox x:Name="QualityBox" Header="Quality" HorizontalAlignment="Stretch" SelectedIndex="1">
-                <ComboBoxItem Content="720p60 - 4500k" />
-                <ComboBoxItem Content="720p30 - 3000k" />
-                <ComboBoxItem Content="1080p60 - 6000k" />
-                <ComboBoxItem Content="1080p30 - 4500k" />
-                <ComboBoxItem Content="1440p60 - 9000k" />
-                <ComboBoxItem Content="1440p30 - 7000k" />
-            </ComboBox>
-            <ComboBox x:Name="EncoderBox" Header="Encoder" HorizontalAlignment="Stretch" SelectedIndex="0">
-                <ComboBoxItem Content="Auto (NVENC/QSV/AMF/x264)" />
-                <ComboBoxItem Content="NVIDIA NVENC" />
-                <ComboBoxItem Content="Intel QSV" />
-<ComboBoxItem Content="AMD AMF" />
-                <ComboBoxItem Content="x264 (CPU)" />
-            </ComboBox>
-        </StackPanel>
-
-        <!-- Audio -->
-        <StackPanel Grid.Row="3" Spacing="4" Margin="0,0,0,12">
-            <CheckBox x:Name="DesktopAudioCheck" Content="Desktop / game audio" IsChecked="True" Foreground="White" />
-            <CheckBox x:Name="MicAudioCheck" Content="Microphone" IsChecked="True" Foreground="White" />
-            <CheckBox x:Name="MuteMicCheck" Content="Mute mic" IsChecked="False" Foreground="White" />
-            <Grid Margin="24,2,0,0">
+        <!-- Header / status bar -->
+        <Border Grid.Row="0" Background="{StaticResource VetTVCardBrush}"
+                BorderBrush="{StaticResource VetTVBorderBrush}" BorderThickness="1"
+                CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
+            <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="44" />
-                </Grid.ColumnDefinitions>
-                <Slider x:Name="GameVolumeSlider" Header="Game volume" Minimum="0" Maximum="100" Value="100"
-                        ValueChanged="OnVolumeChanged" AutomationProperties.Name="Game volume" />
-                <TextBlock x:Name="GameVolumeText" Grid.Column="1" Text="100%" Foreground="White"
-                           VerticalAlignment="Bottom" Margin="8,0,0,6" />
-            </Grid>
-            <Grid Margin="24,2,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="44" />
-                </Grid.ColumnDefinitions>
-                <Slider x:Name="MicVolumeSlider" Header="Mic volume" Minimum="0" Maximum="100" Value="100"
-                        ValueChanged="OnVolumeChanged" AutomationProperties.Name="Mic volume" />
-                <TextBlock x:Name="MicVolumeText" Grid.Column="1" Text="100%" Foreground="White"
-                           VerticalAlignment="Bottom" Margin="8,0,0,6" />
-            </Grid>
-            <TextBlock Text="Volumes apply when the stream starts." Foreground="Gray" FontSize="11" Margin="24,0,0,0" />
-        </StackPanel>
-
-        <Button x:Name="StreamButton" Grid.Row="4" Content="START STREAMING"
-                Style="{StaticResource PrimaryButton}" Click="OnStreamButtonClick" Margin="0,0,0,12" />
-
-        <TextBlock x:Name="StatsText" Grid.Row="5" Text="" Foreground="Gray" Margin="0,0,0,8" />
-
-        <Grid Grid.Row="6">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <Grid ColumnSpacing="8" Margin="0,0,0,4">
-                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="LOG - copy these messages if Start fails"
-                           VerticalAlignment="Center" Foreground="#B8B8D0" FontSize="11" />
-                <Button Grid.Column="1" Content="Copy log" Click="OnCopyLogClick"
-                        Padding="8,2" />
+                <Ellipse x:Name="StatusLight" Grid.Column="0" Width="10" Height="10"
+                         Fill="#6B6580" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                    <Run Text="DIRECT STREAM" FontWeight="Bold" Foreground="{StaticResource VetTVCyanBrush}" />
+                    <Run Text="  ·  " Foreground="#6B6580" />
+                    <Run x:Name="StatusText" Text="Idle" Foreground="White" />
+                </TextBlock>
+                <TextBlock x:Name="StatsText" Grid.Column="2" Text="" Foreground="{StaticResource VetTVCyanBrush}"
+                           FontFamily="Consolas" FontSize="12" VerticalAlignment="Center" Margin="8,0,6,0" />
+                <Button Grid.Column="3" Content="&#xE713;" FontFamily="Segoe MDL2 Assets"
+                        Click="OnSettingsClick" Background="Transparent" Foreground="White"
+                        Padding="6,4" AutomationProperties.Name="Settings" />
             </Grid>
-            <TextBox x:Name="LogBox" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True"
-                     TextWrapping="Wrap" FontFamily="Consolas" FontSize="11"
-                     Background="#140A2E" Foreground="#B8B8D0"
-                     AutomationProperties.Name="Streaming diagnostics log" />
-        </Grid>
+        </Border>
+
+        <!-- Scrollable control surface + diagnostics log -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="10" Padding="0,0,2,0">
+
+                <!-- Platform + destination -->
+                <Border Background="{StaticResource VetTVCardBrush}"
+                        BorderBrush="{StaticResource VetTVBorderBrush}" BorderThickness="1"
+                        CornerRadius="8" Padding="10">
+                    <StackPanel Spacing="8">
+                        <ComboBox x:Name="PlatformBox" Header="Platform" HorizontalAlignment="Stretch"
+                                  SelectionChanged="OnPlatformChanged" />
+                        <TextBox x:Name="RtmpUrlBox" Header="RTMP URL"
+                                 PlaceholderText="rtmp://ingest.vettv.com/live"
+                                 TextChanged="OnRtmpUrlChanged" />
+                        <PasswordBox x:Name="StreamKeyBox" Header="Stream key"
+                                     PlaceholderText="Stored securely in Windows Credential Vault" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Quality + encoder -->
+                <Border Background="{StaticResource VetTVCardBrush}"
+                        BorderBrush="{StaticResource VetTVBorderBrush}" BorderThickness="1"
+                        CornerRadius="8" Padding="10">
+                    <StackPanel Spacing="8">
+                        <ComboBox x:Name="QualityBox" Header="Quality" HorizontalAlignment="Stretch"
+                                  SelectedIndex="2" SelectionChanged="OnSettingSelectionChanged">
+                            <ComboBoxItem Content="720p60 - 4500k" />
+                            <ComboBoxItem Content="720p30 - 3000k" />
+                            <ComboBoxItem Content="1080p60 - 6000k" />
+                            <ComboBoxItem Content="1080p30 - 4500k" />
+                            <ComboBoxItem Content="1440p60 - 9000k" />
+                            <ComboBoxItem Content="1440p30 - 7000k" />
+                        </ComboBox>
+                        <ComboBox x:Name="EncoderBox" Header="Encoder" HorizontalAlignment="Stretch"
+                                  SelectedIndex="0" SelectionChanged="OnSettingSelectionChanged">
+                            <ComboBoxItem Content="Auto (NVENC/QSV/AMF/x264)" />
+                            <ComboBoxItem Content="NVIDIA NVENC" />
+                            <ComboBoxItem Content="Intel QSV" />
+                            <ComboBoxItem Content="AMD AMF" />
+                            <ComboBoxItem Content="x264 (CPU)" />
+                        </ComboBox>
+                    </StackPanel>
+                </Border>
+
+                <!-- Audio mixer -->
+                <Border Background="{StaticResource VetTVCardBrush}"
+                        BorderBrush="{StaticResource VetTVBorderBrush}" BorderThickness="1"
+                        CornerRadius="8" Padding="10">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="AUDIO MIXER" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{StaticResource VetTVCyanBrush}" Margin="0,0,0,2" />
+                        <CheckBox x:Name="DesktopAudioCheck" Content="Desktop / game audio" IsChecked="True"
+                                  Foreground="White" Checked="OnAudioToggleChanged" Unchecked="OnAudioToggleChanged" />
+                        <CheckBox x:Name="MicAudioCheck" Content="Microphone" IsChecked="True"
+                                  Foreground="White" Checked="OnAudioToggleChanged" Unchecked="OnAudioToggleChanged" />
+                        <CheckBox x:Name="MuteMicCheck" Content="Mute mic" IsChecked="False"
+                                  Foreground="White" Checked="OnAudioToggleChanged" Unchecked="OnAudioToggleChanged" />
+                        <Grid Margin="4,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="46" />
+                            </Grid.ColumnDefinitions>
+                            <Slider x:Name="GameVolumeSlider" Header="Game volume" Minimum="0" Maximum="100" Value="100"
+                                    ValueChanged="OnVolumeChanged" AutomationProperties.Name="Game volume" />
+                            <TextBlock x:Name="GameVolumeText" Grid.Column="1" Text="100%" Foreground="White"
+                                       VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="8,0,0,6" />
+                        </Grid>
+                        <Grid Margin="4,2,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="46" />
+                            </Grid.ColumnDefinitions>
+                            <Slider x:Name="MicVolumeSlider" Header="Mic volume" Minimum="0" Maximum="100" Value="100"
+                                    ValueChanged="OnVolumeChanged" AutomationProperties.Name="Mic volume" />
+                            <TextBlock x:Name="MicVolumeText" Grid.Column="1" Text="100%" Foreground="White"
+                                       VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="8,0,0,6" />
+                        </Grid>
+                        <TextBlock Text="Audio levels apply when the stream starts." Foreground="{StaticResource VetTVMutedBrush}"
+                                   FontSize="11" Margin="4,0,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Diagnostics log -->
+                <Border Background="{StaticResource VetTVCardBrush}"
+                        BorderBrush="{StaticResource VetTVBorderBrush}" BorderThickness="1"
+                        CornerRadius="8" Padding="10">
+                    <StackPanel Spacing="6">
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="DIAGNOSTICS LOG" VerticalAlignment="Center"
+                                       Foreground="{StaticResource VetTVMutedBrush}" FontSize="11" FontWeight="SemiBold" />
+                            <Button Grid.Column="1" Content="Clear" Click="OnClearLogClick"
+                                    Style="{StaticResource SecondaryButton}" FontSize="11" />
+                            <Button Grid.Column="2" Content="Copy log" Click="OnCopyLogClick"
+                                    Style="{StaticResource SecondaryButton}" FontSize="11" />
+                        </Grid>
+                        <TextBox x:Name="LogBox" IsReadOnly="True" AcceptsReturn="True"
+                                 TextWrapping="Wrap" FontFamily="Consolas" FontSize="11"
+                                 MinHeight="96" MaxHeight="160"
+                                 Background="#0D0620" Foreground="#C7C2E0"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 AutomationProperties.Name="Streaming diagnostics log" />
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Pinned primary action button -->
+        <Button x:Name="StreamButton" Grid.Row="2" Content="START STREAMING"
+                Style="{StaticResource PrimaryButton}" Click="OnStreamButtonClick" Margin="0,10,0,0" />
     </Grid>
 </Page>

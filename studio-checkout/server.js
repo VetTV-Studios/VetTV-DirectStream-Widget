@@ -31,6 +31,13 @@ const stripe = new Stripe(STRIPE_SECRET_KEY, {
 });
 
 const app = express();
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 
 // Webhooks need the raw body for signature verification — mount before json parser.
 app.post(
@@ -42,6 +49,10 @@ app.post(
     let event;
     try {
       if (!STRIPE_WEBHOOK_SECRET) {
+        if (process.env.NODE_ENV === 'production') {
+          console.error('STRIPE_WEBHOOK_SECRET is required in production.');
+          return res.status(500).json({ error: 'Webhook verification is not configured.' });
+        }
         console.warn(
           'STRIPE_WEBHOOK_SECRET is not set — skipping signature verification (dev only).'
         );

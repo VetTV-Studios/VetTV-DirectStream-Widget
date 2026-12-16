@@ -1,6 +1,6 @@
 # Privacy Policy — VetTV Direct Stream
 
-Effective date: 2026-10-25 · Publisher: Vet GamingTV
+Effective date: 2026-12-16 · Publisher: Vet GamingTV
 
 VetTV Direct Stream ("Direct Stream") is an Xbox Game Bar widget for
 Windows that broadcasts your gameplay to a streaming platform you choose

@@ -8,6 +8,9 @@
     <Nullable>disable</Nullable>
     <AssemblyName>StreamerHost</AssemblyName>
     <RootNamespace>StreamerHost</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>VetTV Direct Stream</Product>
+    <Company>VetTV Studios</Company>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>

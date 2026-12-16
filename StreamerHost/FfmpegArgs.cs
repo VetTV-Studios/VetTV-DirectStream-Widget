@@ -37,7 +37,7 @@ namespace StreamerHost
                 ["1080p30 - 4500k"] = new QualityPreset("1080p30 - 4500k", 1920, 1080, 30, "4500k"),
                 ["1440p60 - 9000k"] = new QualityPreset("1440p60 - 9000k", 2560, 1440, 60, "9000k"),
                 ["1440p30 - 7000k"] = new QualityPreset("1440p30 - 7000k", 2560, 1440, 30, "7000k"),
-                // Legacy label shipped in the scaffold's QualityBox.
+                // Legacy label shipped in earlier drafts.
                 ["Source - 8000k"]  = new QualityPreset("Source - 8000k", 1920, 1080, 60, "8000k"),
             };
 
@@ -52,33 +52,43 @@ namespace StreamerHost
     }
 
     /// <summary>
-    /// The single ffmpeg argument builder for the whole product.
-    /// (The scaffold had two divergent copies; this replaces both.)
+    /// Single FFmpeg argument builder for the entire product.
     ///
-    /// Fixes vs. the scaffold:
-    ///  - Resolution/FPS from the chosen preset are actually applied
-    ///    (a scale filter + output -r), including 1440p.
-    ///  - Presets are per-encoder: NVENC uses p4, QSV uses medium, x264 uses
-    ///    veryfast. The scaffold passed NVENC's p4 to everything in one copy
-    ///    and x264's "fast" to everything in the other.
-    ///  - Multiple dshow audio devices are separate -i inputs mixed with
-    ///    amix; the scaffold's two-device syntax was invalid.
-    ///  - No hardcoded microphone name; the caller passes device names
-    ///    enumerated from ffmpeg itself (see Program.ListAudioDevices).
-    ///  - "Auto" resolves against the encoders actually present in the
-    ///    installed ffmpeg build instead of always assuming NVENC.
+    /// Highlights:
+    ///  - Aspect-ratio-safe scaling + letterboxing so 16:10 / ultrawide monitors
+    ///    stream cleanly at 720p/1080p/1440p without stretching.
+    ///  - Per-encoder quality/preset flags (NVENC -preset p4 -tune ll,
+    ///    QSV -preset medium, AMF -quality balanced -usage ultralowlatency,
+    ///    x264 -preset veryfast -tune zerolatency).
+    ///  - Multi-input DirectShow audio with per-source volume gain + amix.
+    ///  - Real hardware encoder candidate ordering for Auto detection.
     /// </summary>
     public static class FfmpegArgs
     {
         public const string DesktopAudioDevice = "virtual-audio-capturer";
 
+        public static readonly string[] AutoEncoderPriority =
+        {
+            "h264_nvenc",
+            "h264_qsv",
+            "h264_amf",
+            "libx264"
+        };
+
+        public static bool IsAutoEncoder(string requested)
+        {
+            string wanted = (requested ?? "Auto").Trim();
+            return string.IsNullOrEmpty(wanted) ||
+                   wanted.StartsWith("Auto", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static string ResolveEncoder(string requested, IReadOnlyCollection<string> availableEncoders)
         {
             string wanted = (requested ?? "Auto").Trim();
 
-            if (wanted.StartsWith("Auto", StringComparison.OrdinalIgnoreCase))
+            if (IsAutoEncoder(wanted))
             {
-                foreach (string candidate in new[] { "h264_nvenc", "h264_qsv", "h264_amf", "libx264" })
+                foreach (string candidate in AutoEncoderPriority)
                 {
                     if (availableEncoders == null || availableEncoders.Contains(candidate))
                     {
@@ -91,25 +101,36 @@ namespace StreamerHost
             if (wanted.IndexOf("NVENC", StringComparison.OrdinalIgnoreCase) >= 0) return "h264_nvenc";
             if (wanted.IndexOf("AMF", StringComparison.OrdinalIgnoreCase) >= 0) return "h264_amf";
             if (wanted.IndexOf("x264", StringComparison.OrdinalIgnoreCase) >= 0) return "libx264";
-            return "h264_nvenc";
+            return "libx264";
         }
 
-        private static string PresetFor(string encoder)
+        private static void AddEncoderOptions(List<string> args, string encoder)
         {
             switch (encoder)
             {
-                case "h264_nvenc": return "p4";
-                case "h264_qsv": return "medium";
-                case "h264_amf": return "balanced";
-                default: return "veryfast"; // libx264
+                case "h264_nvenc":
+                    args.Add("-preset"); args.Add("p4");
+                    args.Add("-tune"); args.Add("ll");
+                    args.Add("-rc"); args.Add("cbr");
+                    break;
+                case "h264_qsv":
+                    args.Add("-preset"); args.Add("medium");
+                    break;
+                case "h264_amf":
+                    // FFmpeg's h264_amf uses -quality / -usage rather than -preset.
+                    args.Add("-quality"); args.Add("balanced");
+                    args.Add("-usage"); args.Add("ultralowlatency");
+                    break;
+                default:
+                    // libx264 software encoder
+                    args.Add("-preset"); args.Add("veryfast");
+                    args.Add("-tune"); args.Add("zerolatency");
+                    break;
             }
         }
 
         /// <summary>
-        /// Builds the full ffmpeg argument list.
-        /// audioDevices: dshow device names to capture (desktop capture device
-        /// and/or microphone), already resolved by the caller. Empty = no audio.
-        /// target: full RTMP URL including the stream key.
+        /// Builds the full FFmpeg argument list with unity audio gains.
         /// </summary>
         public static List<string> Build(
             QualityPreset quality, string encoder, IReadOnlyList<string> audioDevices, string target)
@@ -121,9 +142,8 @@ namespace StreamerHost
         /// Mixer v2 overload. audioVolumes is parallel to audioDevices
         /// (linear gain per source, 1.0 = unity, 0.0 = silent); null or a
         /// missing entry means unity. Each source gets its own volume
-        /// filter before amix, and amix runs with normalize=0 so the
-        /// per-source gains are the actual mix levels instead of being
-        /// re-scaled by amix default normalization.
+        /// filter before amix, and amix runs with normalize=0 so per-source
+        /// gains reflect the actual mix levels.
         /// </summary>
         public static List<string> Build(
             QualityPreset quality, string encoder, IReadOnlyList<string> audioDevices,
@@ -135,29 +155,32 @@ namespace StreamerHost
                 "-loglevel", "verbose",
                 // Video input: Windows desktop capture.
                 "-f", "gdigrab",
-                "-framerate", quality.Fps.ToString(),
+                "-framerate", quality.Fps.ToString(CultureInfo.InvariantCulture),
                 "-i", "desktop",
             };
 
-            if (audioDevices != null)
+            List<string> validAudio = audioDevices?
+                .Where(d => !string.IsNullOrWhiteSpace(d))
+                .ToList() ?? new List<string>();
+
+            foreach (string device in validAudio)
             {
-                foreach (string device in audioDevices.Where(d => !string.IsNullOrWhiteSpace(d)))
-                {
-                    args.Add("-f");
-                    args.Add("dshow");
-                    args.Add("-i");
-                    args.Add("audio=" + device);
-                }
+                args.Add("-f");
+                args.Add("dshow");
+                args.Add("-i");
+                args.Add("audio=" + device);
             }
 
-            // Video encode. gdigrab captures at the monitor's native size, so
-            // the scale filter is what actually delivers 720p/1080p/1440p.
+            // Aspect-ratio-preserving scale + letterbox pad guarantees exact
+            // even output dimensions across 16:9, 16:10, and ultrawide screens.
             args.Add("-vf");
-            args.Add($"scale={quality.Width}:{quality.Height}:flags=bicubic,fps={quality.Fps},format=yuv420p");
+            args.Add(
+                $"scale={quality.Width}:{quality.Height}:force_original_aspect_ratio=decrease:flags=bicubic," +
+                $"pad={quality.Width}:{quality.Height}:(ow-iw)/2:(oh-ih)/2:black," +
+                $"fps={quality.Fps},format=yuv420p");
             args.Add("-c:v");
             args.Add(encoder);
-            args.Add("-preset");
-            args.Add(PresetFor(encoder));
+            AddEncoderOptions(args, encoder);
             args.Add("-b:v");
             args.Add(quality.VideoBitrate);
             args.Add("-maxrate");
@@ -165,11 +188,11 @@ namespace StreamerHost
             args.Add("-bufsize");
             args.Add(DoubleBitrate(quality.VideoBitrate));
             args.Add("-r");
-            args.Add(quality.Fps.ToString());
+            args.Add(quality.Fps.ToString(CultureInfo.InvariantCulture));
             args.Add("-g");
-            args.Add((quality.Fps * 2).ToString()); // 2-second keyframe interval, as platforms require
+            args.Add((quality.Fps * 2).ToString(CultureInfo.InvariantCulture)); // 2-second keyframe interval
 
-            int audioCount = audioDevices?.Count(d => !string.IsNullOrWhiteSpace(d)) ?? 0;
+            int audioCount = validAudio.Count;
             if (audioCount == 1)
             {
                 args.Add("-map"); args.Add("0:v:0");
@@ -183,7 +206,8 @@ namespace StreamerHost
             else if (audioCount >= 2)
             {
                 // Mix every audio input (game + mic) into one AAC track.
-                var graph = string.Concat(Enumerable.Range(1, audioCount).Select(i => $"[{i}:a:0]volume={FormatVolume(VolumeFor(audioVolumes, i - 1))}[a{i}];"));
+                var graph = string.Concat(Enumerable.Range(1, audioCount)
+                    .Select(i => $"[{i}:a:0]volume={FormatVolume(VolumeFor(audioVolumes, i - 1))}[a{i}];"));
                 var mixed = string.Concat(Enumerable.Range(1, audioCount).Select(i => $"[a{i}]"));
                 args.Add("-filter_complex");
                 args.Add($"{graph}{mixed}amix=inputs={audioCount}:duration=longest:normalize=0[aout]");
@@ -200,6 +224,8 @@ namespace StreamerHost
 
             args.Add("-f");
             args.Add("flv");
+            args.Add("-flvflags");
+            args.Add("no_duration_filesize");
             args.Add(target);
             return args;
         }
@@ -222,18 +248,17 @@ namespace StreamerHost
 
         private static string DoubleBitrate(string bitrate)
         {
-            if (bitrate != null && bitrate.EndsWith("k") &&
-                int.TryParse(bitrate.TrimEnd('k'), out int kbps))
+            if (bitrate != null && bitrate.EndsWith("k", StringComparison.OrdinalIgnoreCase) &&
+                int.TryParse(bitrate.Substring(0, bitrate.Length - 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int kbps))
             {
-                return (kbps * 2) + "k";
+                return (kbps * 2).ToString(CultureInfo.InvariantCulture) + "k";
             }
             return bitrate;
         }
 
         /// <summary>
-        /// Finds ffmpeg: next to the host, in the current directory, in the
-        /// classic C:\ffmpeg\bin install, and finally on PATH - the scaffold
-        /// claimed to search PATH but never did.
+        /// Finds ffmpeg: next to the host (Store-bundled), in the current
+        /// directory, in C:\ffmpeg\bin, and finally on PATH.
         /// </summary>
         public static string FindFfmpeg()
         {

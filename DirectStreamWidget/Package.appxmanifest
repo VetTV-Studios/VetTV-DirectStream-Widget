@@ -11,7 +11,7 @@
   <Identity
     Name="65128fromeister2009.VetTVDirectStream"
     Publisher="CN=FDC0BAA2-3C8B-4D81-BC95-81C9D1954673"
-    Version="1.2.0.0" />
+    Version="1.0.0.0" />
   <mp:PhoneIdentity PhoneProductId="3d7e8a10-5b6c-4d2e-9f10-2a3b4c5d6e7f" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
     <DisplayName>Direct Stream</DisplayName>
@@ -53,7 +53,7 @@
                 <SettingsSupported AppExtensionId="DirectStreamSettings" />
                 <Window>
                   <Size>
-                    <Height>520</Height>
+                    <Height>600</Height>
                     <Width>420</Width>
                     <MinHeight>360</MinHeight>
                     <MinWidth>360</MinWidth>
@@ -107,7 +107,7 @@
               <GameBarWidget Type="Settings">
                 <Window>
                   <Size>
-                    <Height>520</Height>
+                    <Height>600</Height>
                     <Width>420</Width>
                   </Size>
                   <ResizeSupported>

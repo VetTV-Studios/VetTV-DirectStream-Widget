@@ -5,33 +5,53 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     mc:Ignorable="d"
-    Background="#0E0520">
+    Background="{StaticResource VetTVBackgroundBrush}">
 
-    <StackPanel Padding="16" Spacing="10">
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Button Content="&#xE72B;" FontFamily="Segoe MDL2 Assets"
-                    Click="OnBackClick" AutomationProperties.Name="Back to streaming widget" />
-            <TextBlock Grid.Column="1" Text="DIRECT STREAM SETTINGS"
-                       VerticalAlignment="Center" Margin="12,0,0,0"
-                       FontWeight="Bold" Foreground="#00D9FF" />
-        </Grid>
-        <TextBox x:Name="DefaultRtmpBox" Header="Default RTMP URL"
-                 PlaceholderText="rtmp://ingest.vettv.com/live" />
-        <CheckBox x:Name="AutoReconnectCheck" Content="Auto-reconnect if the stream drops"
-                  IsChecked="True" Foreground="White" />
-        <CheckBox x:Name="SaveKeyCheck" Content="Save stream key in Windows Credential Vault"
-                  IsChecked="True" Foreground="White" />
-        <ComboBox x:Name="FpsBox" Header="Preferred frame rate" HorizontalAlignment="Stretch" SelectedIndex="0">
-            <ComboBoxItem Content="60 FPS" />
-            <ComboBoxItem Content="30 FPS" />
-        </ComboBox>
-        <TextBlock Foreground="Gray" TextWrapping="Wrap"
-                   Text="ffmpeg: place ffmpeg.exe next to StreamerHost.exe inside the installed package, or add ffmpeg to your PATH. NVENC needs an NVIDIA driver; otherwise pick Auto and the host falls back to QSV or x264." />
-        <Button Content="Save Defaults" Style="{StaticResource PrimaryButton}" Click="OnSaveClick" />
-        <TextBlock x:Name="SavedText" Text="" Foreground="#00D9FF" />
-    </StackPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="14" Spacing="12">
+            <Border Background="{StaticResource VetTVCardBrush}"
+                    BorderBrush="{StaticResource VetTVBorderBrush}" BorderThickness="1"
+                    CornerRadius="8" Padding="10,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Content="&#xE72B;" FontFamily="Segoe MDL2 Assets"
+                            Click="OnBackClick" Style="{StaticResource SecondaryButton}"
+                            AutomationProperties.Name="Back to streaming widget" />
+                    <TextBlock Grid.Column="1" Text="DIRECT STREAM SETTINGS"
+                               VerticalAlignment="Center" Margin="12,0,0,0"
+                               FontWeight="Bold" Foreground="{StaticResource VetTVCyanBrush}" />
+                </Grid>
+            </Border>
+
+            <Border Background="{StaticResource VetTVCardBrush}"
+                    BorderBrush="{StaticResource VetTVBorderBrush}" BorderThickness="1"
+                    CornerRadius="8" Padding="12">
+                <StackPanel Spacing="10">
+                    <TextBox x:Name="DefaultRtmpBox" Header="Default RTMP URL (optional)"
+                             PlaceholderText="rtmp://ingest.vettv.com/live" />
+                    <CheckBox x:Name="AutoReconnectCheck" Content="Auto-reconnect if the stream drops"
+                              IsChecked="True" Foreground="White" />
+                    <CheckBox x:Name="SaveKeyCheck" Content="Save stream key in Windows Credential Vault"
+                              IsChecked="True" Foreground="White" />
+                    <ComboBox x:Name="FpsBox" Header="Preferred frame rate" HorizontalAlignment="Stretch" SelectedIndex="0">
+                        <ComboBoxItem Content="60 FPS" />
+                        <ComboBoxItem Content="30 FPS" />
+                    </ComboBox>
+                </StackPanel>
+            </Border>
+
+            <Border Background="{StaticResource VetTVCardBrush}"
+                    BorderBrush="{StaticResource VetTVBorderBrush}" BorderThickness="1"
+                    CornerRadius="8" Padding="12">
+                <TextBlock Foreground="{StaticResource VetTVMutedBrush}" TextWrapping="Wrap" FontSize="12"
+                           Text="FFmpeg 7.1.1 is bundled in the Microsoft Store package. Auto encoder mode probes NVIDIA NVENC, Intel QSV, and AMD AMF in order and falls back to x264 (CPU) automatically." />
+            </Border>
+
+            <Button Content="Save Defaults" Style="{StaticResource PrimaryButton}" Click="OnSaveClick" />
+            <TextBlock x:Name="SavedText" Text="" Foreground="{StaticResource VetTVCyanBrush}" HorizontalAlignment="Center" />
+        </StackPanel>
+    </ScrollViewer>
 </Page>

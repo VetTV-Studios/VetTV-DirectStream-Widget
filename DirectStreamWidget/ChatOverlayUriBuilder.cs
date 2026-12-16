@@ -3,25 +3,26 @@ using System.Text.RegularExpressions;
 
 namespace DirectStreamWidget
 {
-    internal static class ChatOverlayUriBuilder
+    public static class ChatOverlayUriBuilder
     {
         public static string GetTargetHint(string platform)
         {
-            if (platform == "Twitch")
+            string name = platform ?? string.Empty;
+            if (name == "Twitch")
             {
-                return "Twitch channel name";
+                return "Twitch channel name or twitch.tv URL";
             }
-            if (platform == "YouTube")
+            if (name == "YouTube")
             {
                 return "YouTube live video ID or watch URL";
             }
-            if (platform == "Facebook")
+            if (name == "Facebook")
             {
                 return "Facebook Live video URL";
             }
-            if (platform.StartsWith("Kick", StringComparison.OrdinalIgnoreCase))
+            if (name.StartsWith("Kick", StringComparison.OrdinalIgnoreCase))
             {
-                return "Kick channel name";
+                return "Kick channel name or kick.com URL";
             }
 
             return "Full HTTPS chat or live page URL";
@@ -29,22 +30,24 @@ namespace DirectStreamWidget
 
         public static Uri Build(string platform, string target)
         {
+            string name = platform ?? string.Empty;
             string value = (target ?? string.Empty).Trim();
             if (string.IsNullOrWhiteSpace(value))
             {
                 throw new ArgumentException("Enter the channel, video ID, or chat URL.", nameof(target));
             }
 
-            if (platform == "Twitch")
+            if (name == "Twitch")
             {
-                if (!Regex.IsMatch(value, @"^[A-Za-z0-9_]{1,25}$"))
+                string channel = ExtractChannelSlug(value, "twitch.tv");
+                if (!Regex.IsMatch(channel, @"^[A-Za-z0-9_]{1,25}$"))
                 {
-                    throw new ArgumentException("Enter a Twitch channel name, not a stream key or URL.", nameof(target));
+                    throw new ArgumentException("Enter a Twitch channel name or twitch.tv channel URL.", nameof(target));
                 }
-                return new Uri("https://www.twitch.tv/popout/" + value + "/chat?popout=");
+                return new Uri("https://www.twitch.tv/popout/" + channel + "/chat?popout=");
             }
 
-            if (platform == "YouTube")
+            if (name == "YouTube")
             {
                 string videoId = GetYouTubeVideoId(value);
                 return new Uri(
@@ -52,13 +55,14 @@ namespace DirectStreamWidget
                     Uri.EscapeDataString(videoId));
             }
 
-            if (platform.StartsWith("Kick", StringComparison.OrdinalIgnoreCase))
+            if (name.StartsWith("Kick", StringComparison.OrdinalIgnoreCase))
             {
-                if (!Regex.IsMatch(value, @"^[A-Za-z0-9_]{3,25}$"))
+                string channel = ExtractChannelSlug(value, "kick.com");
+                if (!Regex.IsMatch(channel, @"^[A-Za-z0-9_-]{3,25}$"))
                 {
-                    throw new ArgumentException("Enter a Kick channel name, not a stream key or URL.", nameof(target));
+                    throw new ArgumentException("Enter a Kick channel name or kick.com channel URL.", nameof(target));
                 }
-                return new Uri("https://kick.com/" + Uri.EscapeDataString(value) + "/chatroom");
+                return new Uri("https://kick.com/" + Uri.EscapeDataString(channel) + "/chatroom");
             }
 
             Uri customUri;
@@ -68,26 +72,49 @@ namespace DirectStreamWidget
                 throw new ArgumentException("Enter a full HTTPS live or chat page URL.", nameof(target));
             }
 
-            if (platform == "Facebook" &&
+            if (name == "Facebook" &&
                 !IsHostOrSubdomain(customUri.Host, "facebook.com") &&
                 !IsHostOrSubdomain(customUri.Host, "fb.watch"))
             {
                 throw new ArgumentException("Enter a Facebook Live page URL.", nameof(target));
             }
 
-            if (platform.StartsWith("Rumble", StringComparison.OrdinalIgnoreCase) &&
+            if (name.StartsWith("Rumble", StringComparison.OrdinalIgnoreCase) &&
                 !IsHostOrSubdomain(customUri.Host, "rumble.com"))
             {
                 throw new ArgumentException("Enter a Rumble live or chat page URL.", nameof(target));
             }
 
-            if (platform == "VetTV" &&
-                !IsHostOrSubdomain(customUri.Host, "vettv.com"))
+            if (name == "VetTV" &&
+                !IsHostOrSubdomain(customUri.Host, "vettv.com") &&
+                !IsHostOrSubdomain(customUri.Host, "vettvstudios.com"))
             {
                 throw new ArgumentException("Enter a VetTV live or chat page URL.", nameof(target));
             }
 
             return customUri;
+        }
+
+        private static string ExtractChannelSlug(string value, string domain)
+        {
+            if (Uri.TryCreate(value, UriKind.Absolute, out Uri uri) &&
+                (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) &&
+                IsHostOrSubdomain(uri.Host, domain))
+            {
+                string[] segments = uri.AbsolutePath.Split(
+                    new[] { '/' },
+                    StringSplitOptions.RemoveEmptyEntries);
+                if (segments.Length >= 2 &&
+                    segments[0].Equals("popout", StringComparison.OrdinalIgnoreCase))
+                {
+                    return segments[1];
+                }
+                if (segments.Length >= 1)
+                {
+                    return segments[0];
+                }
+            }
+            return value.TrimStart('@');
         }
 
         private static string GetYouTubeVideoId(string value)

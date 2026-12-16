@@ -11,12 +11,13 @@ Everything Partner Center asks for, in one place. Package identity
 
 ## 1. Get the upload package
 
-1. GitHub > Actions > **Store Package (.msixupload)** > Run workflow
-   (or push a `v*` tag). It verifies the manifest identity, bundles the
-   pinned SHA256-verified ffmpeg, and builds the unsigned upload bundle.
-2. Download the `DirectStreamWidget-StoreUpload` artifact. It must
-   contain exactly one `.msixupload` (76 MB for v1.2.0; the workflow
-   unpacks it and verifies the bundled ffmpeg.exe inside is intact).
+1. GitHub > Actions > **Build, Test & Store Package** > Run workflow
+   (or push a `v*` tag). It runs `StreamerHost.Tests`, verifies the manifest
+   identity, bundles the pinned SHA256-verified ffmpeg, and builds the
+   unsigned upload bundle.
+2. Download the `DirectStreamWidget-StoreUpload` artifact (or grab it from
+   the GitHub Release). It must contain exactly one `.msixupload` (the
+   workflow unpacks it and verifies the bundled `ffmpeg.exe` inside is intact).
 3. Optional but recommended before uploading: install the package from
    a local Store-mode build in Visual Studio (**Publish > Create App
    Packages > Microsoft Store**) and run the **Windows App
@@ -25,7 +26,7 @@ Everything Partner Center asks for, in one place. Package identity
 ## 2. Partner Center submission fields
 
 - **Packages:** upload the `.msixupload`. Confirm Partner Center shows
-  Name/Publisher above and version `1.2.0.0`, architecture x64,
+  Name/Publisher above and version `1.0.0.0`, architecture x64,
   min OS Windows 10 19041. Delete any other package in the submission.
 - **Store listing (en-us):** copy from [LISTING.md](LISTING.md).
   Upload the app icon (300x300 `Assets/Square300.png`) and at least

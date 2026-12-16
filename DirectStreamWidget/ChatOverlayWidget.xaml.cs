@@ -66,12 +66,22 @@ namespace DirectStreamWidget
                 ChatOverlayState.SetSelectedPlatform(preset.Name);
                 _settings.Values[GetTargetSetting(preset.Name)] = TargetBox.Text.Trim();
                 BrowserButton.Visibility = Visibility.Visible;
-                StatusText.Text = "Loading " + preset.Name + " chat…";
+                RefreshButton.Visibility = Visibility.Visible;
+                StatusText.Text = "Loading " + preset.Name + " chat...";
                 ChatView.Navigate(_chatUri);
             }
             catch (ArgumentException ex)
             {
                 StatusText.Text = ex.Message;
+            }
+        }
+
+        private void OnRefreshClick(object sender, RoutedEventArgs e)
+        {
+            if (_chatUri != null)
+            {
+                StatusText.Text = "Reloading chat...";
+                ChatView.Navigate(_chatUri);
             }
         }
 
@@ -104,7 +114,7 @@ namespace DirectStreamWidget
                 return;
             }
 
-            StatusText.Text = "Loading platform chat…";
+            StatusText.Text = "Loading platform chat...";
         }
 
         private void OnNavigationCompleted(WebView sender, WebViewNavigationCompletedEventArgs e)
@@ -125,6 +135,8 @@ namespace DirectStreamWidget
             if (!(PlatformBox.SelectedItem is PlatformPreset preset) ||
                 string.IsNullOrWhiteSpace(TargetBox.Text))
             {
+                BrowserButton.Visibility = Visibility.Collapsed;
+                RefreshButton.Visibility = Visibility.Collapsed;
                 return;
             }
 
@@ -132,11 +144,14 @@ namespace DirectStreamWidget
             {
                 _chatUri = ChatOverlayUriBuilder.Build(preset.Name, TargetBox.Text);
                 BrowserButton.Visibility = Visibility.Visible;
+                RefreshButton.Visibility = Visibility.Visible;
                 ChatView.Navigate(_chatUri);
             }
             catch (ArgumentException)
             {
                 _chatUri = null;
+                BrowserButton.Visibility = Visibility.Collapsed;
+                RefreshButton.Visibility = Visibility.Collapsed;
             }
         }
 

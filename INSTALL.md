@@ -9,7 +9,7 @@ Search the Microsoft Store for **VetTV Direct Stream** (publisher: **Vet GamingT
 - Windows 10 (build 19041 / 20H1 or newer) or Windows 11, x64
 - Xbox Game Bar (included with Windows; update it in the Microsoft Store)
 - ffmpeg: bundled in the package (pinned 7.1.1). No separate install needed for Store builds.
-- Optional: NVIDIA GPU + current driver for NVENC; otherwise the widget falls back to Intel QSV or x264 (CPU)
+- Optional: NVIDIA, Intel, or AMD GPU + current driver for hardware encoding (NVENC / QSV / AMF); `Auto` probes hardware encoders in order and falls back to x264 (CPU) automatically
 
 ## Install from a GitHub Release (legacy sideload — pre-Store builds only)
 1. Download the `.msix` and `VetTVStudios-Signing.cer` from the same release.
@@ -44,7 +44,7 @@ Settings > Apps > Direct Stream > Uninstall. Game Bar forgets the widget automat
 1. Visual Studio with the **Universal Windows Platform development** workload, Windows SDK 10.0.26100, and the .NET 8 SDK.
 2. Add the six PNGs listed in `DirectStreamWidget\Assets\ASSETS-REQUIRED.md`.
 3. Run `scripts\Get-BundledFfmpeg.ps1` once — it downloads and SHA256-verifies the pinned ffmpeg bundled next to StreamerHost.exe. No signing cert is needed for Store builds (Partner Center signs the package); for local testing use Visual Studio Deploy.
-4. Run `dotnet publish StreamerHost\StreamerHost.csproj -c Release -r win-x64 --self-contained true`, then open `XboxGameBarDirectStreamWidget.sln` and build Release | x64. StreamerHost and bundled ffmpeg ship in the widget package. For the Store upload package, run the **Store Package (.msixupload)** GitHub Actions workflow (see `docs/store/`).
+4. Run `dotnet test StreamerHost.Tests\StreamerHost.Tests.csproj -c Release` and `dotnet publish StreamerHost\StreamerHost.csproj -c Release -r win-x64 --self-contained true`, then open `XboxGameBarDirectStreamWidget.sln` and build Release | x64. StreamerHost and bundled ffmpeg ship in the widget package. For the Store upload package, run the **Build, Test & Store Package** GitHub Actions workflow (see `docs/store/`).
 5. Deploy the package, then press Win+G. (Setting the widget as the VS startup project and pressing F5 only runs it as a loose app outside Game Bar - that was the scaffold's wrong instruction.)
 
 To publish through GitHub Actions, configure the repository secrets `SIGNING_CERT_PFX_BASE64` (the base64-encoded PFX) and `SIGNING_CERT_PASSWORD`. The release workflow stops if either secret is missing so it cannot publish an unsigned MSIX. Never commit the PFX or its password.

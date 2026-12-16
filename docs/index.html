@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VetTV Direct Stream — Xbox Game Bar RTMP Widget | VetTV Studios</title>
+  <meta name="description" content="One-click RTMP live streaming directly from Xbox Game Bar (Win+G). Stream to Twitch, YouTube, Facebook, Kick, Rumble, VetTV, or custom RTMP with NVENC, QSV, AMF, or x264 — plus a pinned live chat overlay.">
+  <link rel="canonical" href="https://vettv-studios.github.io/VetTV-DirectStream-Widget/">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icon32.png">
+  <link rel="apple-touch-icon" href="./assets/icon128.png">
+  <meta name="theme-color" content="#080414">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="VetTV Direct Stream — Xbox Game Bar RTMP Widget">
+  <meta property="og:description" content="One-click Go Live from Xbox Game Bar (Win+G). Hardware NVENC, QSV &amp; AMF auto-probing, mixer v2 audio sliders, auto-reconnect, and a pinned live chat overlay.">
+  <meta property="og:url" content="https://vettv-studios.github.io/VetTV-DirectStream-Widget/">
+  <meta property="og:image" content="https://vettv-studios.github.io/VetTV-DirectStream-Widget/assets/og-card-1200x630.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VetTV Direct Stream — Xbox Game Bar RTMP Widget">
+  <meta name="twitter:description" content="Stream straight from Xbox Game Bar (Win+G) to Twitch, YouTube, Facebook, Kick, Rumble &amp; VetTV with no OBS required.">
+  <meta name="twitter:image" content="https://vettv-studios.github.io/VetTV-DirectStream-Widget/assets/og-card-1200x630.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "VetTV Direct Stream",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Windows 10 (19041+), Windows 11 (x64)",
+    "softwareVersion": "1.0.0",
+    "license": "https://opensource.org/licenses/MIT",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "url": "https://vettv-studios.github.io/VetTV-DirectStream-Widget/",
+    "downloadUrl": "https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/releases/latest",
+    "publisher": { "@type": "Organization", "name": "VetTV Studios", "url": "https://vettvstudios.com" }
+  }
+  </script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="./">
+      <img src="./assets/icon128.png" alt="VetTV Direct Stream icon" width="34" height="34">
+      <span>Direct Stream<small>by VetTV Studios</small></span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#platforms">Platforms</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#install">Install</a>
+      <a href="#release">v1.0.0</a>
+      <a href="./PRIVACY.html">Privacy</a>
+    </nav>
+    <div class="header-cta">
+      <a class="btn btn-sm" href="https://github.com/VetTV-Studios/VetTV-DirectStream-Widget" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-primary btn-sm" href="https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/releases/latest" target="_blank" rel="noopener">Release v1.0.0</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- HERO + INTERACTIVE GAME BAR SIMULATOR -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span>v1.0.0 · Xbox Game Bar Widget (Win+G)</div>
+        <h1>Go live straight from <span class="accent">Xbox Game Bar</span>. Zero OBS overhead.</h1>
+        <p class="hero-lead">
+          Press <kbd>Win+G</kbd>, pin <strong>Direct Stream</strong>, pick your platform and quality, and hit <strong>START STREAMING</strong>. Stream directly to <strong>Twitch</strong>, <strong>YouTube</strong>, <strong>Facebook</strong>, <strong>Kick</strong>, <strong>Rumble</strong>, <strong>VetTV</strong>, or any custom RTMP server with hardware-probed <strong>NVENC / QSV / AMF</strong> encoding and a pinned <strong>Live Chat Overlay</strong>.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#install">Get Direct Stream ↓</a>
+          <a class="btn btn-cyan" href="https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/releases/latest" target="_blank" rel="noopener">Download v1.0.0 ↗</a>
+          <a class="btn" href="https://github.com/VetTV-Studios/VetTV-DirectStream-Widget" target="_blank" rel="noopener">View Source</a>
+        </div>
+        <div class="trust-strip">
+          <span>Bundled FFmpeg 7.1.1 (SHA256-verified)</span>
+          <span>Windows Credential Vault keys</span>
+          <span>Zero telemetry or accounts</span>
+          <span>MIT Open Source</span>
+        </div>
+      </div>
+
+      <!-- Interactive Xbox Game Bar Simulator -->
+      <div class="gamebar-shell" aria-label="Interactive Xbox Game Bar widget simulator">
+        <div class="gamebar-topbar">
+          <span class="gamebar-title">
+            <img src="./assets/icon32.png" alt="" width="22" height="22">
+            Xbox Game Bar · Win+G
+          </span>
+          <div class="gamebar-tabs" role="tablist">
+            <button type="button" class="gamebar-tab active" id="tabStream" role="tab" aria-selected="true">Direct Stream</button>
+            <button type="button" class="gamebar-tab" id="tabChat" role="tab" aria-selected="false">Live Chat</button>
+          </div>
+        </div>
+
+        <!-- Panel 1: Direct Stream Widget -->
+        <div id="panelStream">
+          <div class="sim-status-bar" id="simStatusBar" data-state="idle">
+            <span class="sim-status-left">
+              <span class="sim-dot" id="simDot"></span>
+              <span style="color: var(--cyan);">DIRECT STREAM</span>
+              <span style="color: #6b6580;">·</span>
+              <span id="simStatusText">Idle</span>
+            </span>
+            <span class="sim-timer" id="simTimer"></span>
+          </div>
+
+          <div class="sim-card">
+            <div class="sim-row-2">
+              <div class="sim-field">
+                <label for="simPlatform">Platform</label>
+                <select id="simPlatform" class="sim-select">
+                  <option value="VetTV">VetTV</option>
+                  <option value="Twitch" selected>Twitch</option>
+                  <option value="YouTube">YouTube</option>
+                  <option value="Facebook">Facebook</option>
+                  <option value="Kick">Kick</option>
+                  <option value="Rumble">Rumble</option>
+                  <option value="Custom">Custom RTMP</option>
+                </select>
+              </div>
+              <div class="sim-field">
+                <label for="simQuality">Quality</label>
+                <select id="simQuality" class="sim-select">
+                  <option value="720p60 - 4500k">720p60 · 4500k</option>
+                  <option value="720p30 - 3000k">720p30 · 3000k</option>
+                  <option value="1080p60 - 6000k" selected>1080p60 · 6000k</option>
+                  <option value="1080p30 - 4500k">1080p30 · 4500k</option>
+                  <option value="1440p60 - 9000k">1440p60 · 9000k</option>
+                  <option value="1440p30 - 7000k">1440p30 · 7000k</option>
+                </select>
+              </div>
+            </div>
+            <div class="sim-row-2" style="margin-top: 8px;">
+              <div class="sim-field">
+                <label for="simRtmp">RTMP Ingest URL</label>
+                <input id="simRtmp" class="sim-input" type="text" value="rtmp://live.twitch.tv/app" readonly>
+              </div>
+              <div class="sim-field">
+                <label for="simEncoder">Encoder</label>
+                <select id="simEncoder" class="sim-select">
+                  <option value="Auto" selected>Auto (NVENC/QSV/AMF/x264)</option>
+                  <option value="h264_nvenc">NVIDIA NVENC</option>
+                  <option value="h264_qsv">Intel QSV</option>
+                  <option value="h264_amf">AMD AMF</option>
+                  <option value="libx264">x264 (CPU)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="sim-card">
+            <div class="sim-checks">
+              <label><input type="checkbox" id="simDesktopAudio" checked> Desktop audio</label>
+              <label><input type="checkbox" id="simMicAudio" checked> Microphone</label>
+              <label><input type="checkbox" id="simMuteMic"> Mute mic</label>
+            </div>
+            <div class="sim-slider-row">
+              <span>Game vol</span>
+              <input type="range" id="simGameVol" min="0" max="100" value="85">
+              <span class="sim-slider-val" id="simGameVolVal">85%</span>
+            </div>
+            <div class="sim-slider-row">
+              <span>Mic vol</span>
+              <input type="range" id="simMicVol" min="0" max="100" value="100">
+              <span class="sim-slider-val" id="simMicVolVal">100%</span>
+            </div>
+          </div>
+
+          <div class="sim-card">
+            <div class="sim-log-head">
+              <span>DIAGNOSTICS LOG (KEYS AUTO-REDACTED)</span>
+              <span style="color: var(--cyan-hi);">Interactive Demo</span>
+            </div>
+            <div class="sim-log" id="simLog">[ready] Press START STREAMING to preview the StreamerHost pipeline.</div>
+          </div>
+
+          <button type="button" class="sim-cta" id="simStartBtn">START STREAMING</button>
+        </div>
+
+        <!-- Panel 2: Direct Stream Chat Overlay -->
+        <div id="panelChat" hidden>
+          <div class="sim-status-bar" data-state="live">
+            <span class="sim-status-left">
+              <span class="sim-dot"></span>
+              <span style="color: var(--cyan);" id="simChatHeader">TWITCH CHAT</span>
+            </span>
+            <span class="badge badge-cyan">Pinned Overlay</span>
+          </div>
+          <div class="sim-card">
+            <div class="sim-field">
+              <label>Follows Selected Platform Automatically</label>
+              <input id="simChatTarget" class="sim-input" type="text" value="https://www.twitch.tv/popout/vettv/chat?popout=" readonly>
+            </div>
+          </div>
+          <div class="sim-chat-feed" id="simChatFeed">
+            <div class="chat-msg"><span class="chat-badge mod">MOD</span><span class="chat-user" style="color: #00d9ff;">VetTV_Bot</span>Direct Stream Chat pinned over gameplay — zero alt-tabbing!</div>
+            <div class="chat-msg"><span class="chat-badge vip">VIP</span><span class="chat-user" style="color: #ff5eb2;">DeltaSquad</span>1080p60 NVENC stream looks razor sharp!</div>
+            <div class="chat-msg"><span class="chat-user" style="color: #2de394;">NovaPilot</span>Game + mic mix balance is spot on at 85% / 100%.</div>
+            <div class="chat-msg"><span class="chat-user" style="color: #c4b5fd;">IronSights</span>Drop in! Running Straight from Win+G?</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">Built for Players</span>
+        <h2>Everything you need to go live — without leaving your game</h2>
+        <p class="section-lead">Designed as a lightweight two-widget Xbox Game Bar suite with zero bloat, zero cloud accounts, and rock-solid FFmpeg hardware pipelines.</p>
+      </div>
+
+      <div class="grid-3">
+        <article class="card">
+          <div class="card-icon">⚡</div>
+          <h3>Real Hardware Auto-Probing</h3>
+          <p><code>Auto</code> mode runs a live 1-frame hardware capability probe in order: <strong>NVIDIA NVENC → Intel QSV → AMD AMF → libx264</strong> — with automatic fallback so every GPU works out of the box.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon pink">🎛️</div>
+          <h3>Mixer v2 Audio Blending</h3>
+          <p>Mixes desktop/game audio and your microphone into a single 160 kbps AAC track with per-source volume sliders, <code>normalize=0</code> true gain control, and automatic DirectShow mic discovery.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon">💬</div>
+          <h3>Pinned Live Chat Overlay</h3>
+          <p>A separately pinnable <strong>Direct Stream Chat</strong> widget follows your selected platform automatically. Paste a channel name, <code>@handle</code>, or full Twitch/Kick/YouTube URL — plus one-click external browser fallback.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon pink">🔄</div>
+          <h3>Auto-Reconnect Backoff</h3>
+          <p>If your connection blips mid-match, <code>StreamerHost</code> automatically retries with exponential backoff (<code>2s → 5s → 10s → 20s → 30s</code>) while showing live reconnecting status in Game Bar.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon">📐</div>
+          <h3>Ultrawide &amp; 16:10 Safe</h3>
+          <p>Aspect-ratio-preserving scaling with clean black letterboxing guarantees crisp <strong>720p</strong>, <strong>1080p</strong>, and <strong>1440p</strong> at 30 or 60 fps with platform-required 2-second keyframes.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon pink">🔒</div>
+          <h3>Private by Architecture</h3>
+          <p>Stream keys live in <strong>Windows Credential Vault</strong> (never plaintext), secrets are auto-redacted from every log line, and FFmpeg is cleaned up automatically via Windows Job Objects on exit.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLATFORMS & PRESETS -->
+  <section class="section" id="platforms">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">Destinations &amp; Quality</span>
+        <h2>Stream anywhere RTMP or RTMPS goes</h2>
+        <p class="section-lead">Built-in presets for six major platforms plus custom RTMP with <code>{stream_key}</code> placeholder support and per-platform URL memory.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Platform</th>
+                <th>Ingest Mode</th>
+                <th>Chat Overlay Input</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>VetTV</strong></td>
+                <td><code>rtmp://ingest.vettv.com/live</code></td>
+                <td>VetTV / VetTV Studios HTTPS URL</td>
+              </tr>
+              <tr>
+                <td><strong>Twitch</strong></td>
+                <td><code>rtmp://live.twitch.tv/app</code></td>
+                <td>Channel name or <code>twitch.tv</code> URL</td>
+              </tr>
+              <tr>
+                <td><strong>YouTube</strong></td>
+                <td><code>rtmp://a.rtmp.youtube.com/live2</code></td>
+                <td>Video ID or watch / live URL</td>
+              </tr>
+              <tr>
+                <td><strong>Facebook</strong></td>
+                <td><code>rtmps://live-api-s.facebook.com:443/rtmp</code></td>
+                <td>Facebook Live HTTPS URL</td>
+              </tr>
+              <tr>
+                <td><strong>Kick</strong></td>
+                <td>Per-channel URL (saved per platform)</td>
+                <td>Channel slug or <code>kick.com</code> URL</td>
+              </tr>
+              <tr>
+                <td><strong>Rumble</strong></td>
+                <td>Per-channel URL (saved per platform)</td>
+                <td>Rumble live HTTPS URL</td>
+              </tr>
+              <tr>
+                <td><strong>Custom RTMP</strong></td>
+                <td>Any <code>rtmp://</code> / <code>rtmps://</code> + <code>{key}</code></td>
+                <td>Any HTTPS chat page URL</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Quality Preset</th>
+                <th>Output</th>
+                <th>Bitrate / Buf</th>
+                <th>Keyframe</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>720p30 - 3000k</code></td>
+                <td>1280×720 @ 30</td>
+                <td>3000k / 6000k</td>
+                <td>2s (60f)</td>
+              </tr>
+              <tr>
+                <td><code>720p60 - 4500k</code></td>
+                <td>1280×720 @ 60</td>
+                <td>4500k / 9000k</td>
+                <td>2s (120f)</td>
+              </tr>
+              <tr>
+                <td><code>1080p30 - 4500k</code></td>
+                <td>1920×1080 @ 30</td>
+                <td>4500k / 9000k</td>
+                <td>2s (60f)</td>
+              </tr>
+              <tr>
+                <td><code>1080p60 - 6000k</code> <span class="badge badge-cyan">Default</span></td>
+                <td>1920×1080 @ 60</td>
+                <td>6000k / 12000k</td>
+                <td>2s (120f)</td>
+              </tr>
+              <tr>
+                <td><code>1440p30 - 7000k</code></td>
+                <td>2560×1440 @ 30</td>
+                <td>7000k / 14000k</td>
+                <td>2s (60f)</td>
+              </tr>
+              <tr>
+                <td><code>1440p60 - 9000k</code></td>
+                <td>2560×1440 @ 60</td>
+                <td>9000k / 18000k</td>
+                <td>2s (120f)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE -->
+  <section class="section" id="architecture">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">Under the Hood</span>
+        <h2>Sandboxed Game Bar UI + Full-Trust Companion Encoder</h2>
+        <p class="section-lead">Clean process separation keeps Xbox Game Bar responsive while <code>StreamerHost</code> manages FFmpeg lifecycle, job-object cleanup, and redacted diagnostics.</p>
+      </div>
+
+      <div class="pipeline-box">
+        <div class="pipeline-flow">
+          <div class="pipe-node">
+            <div class="pipe-step">01 · UWP Widget</div>
+            <strong>DirectStreamWidget</strong>
+            <span>Runs inside Xbox Game Bar (Win+G). Stores keys in Windows PasswordVault and syncs platform state with Chat Overlay.</span>
+          </div>
+          <div class="pipe-node">
+            <div class="pipe-step">02 · IPC Relay</div>
+            <strong>DirectStreamService</strong>
+            <span>In-process Windows AppService relays Start/Stop commands to the host and streams redacted diagnostics &amp; status back.</span>
+          </div>
+          <div class="pipe-node">
+            <div class="pipe-step">03 · Full-Trust Host</div>
+            <strong>StreamerHost (.NET 8)</strong>
+            <span>Probes GPU encoders, discovers DirectShow mics, attaches FFmpeg to a Win32 Job Object, and manages auto-reconnect.</span>
+          </div>
+          <div class="pipe-node">
+            <div class="pipe-step">04 · Bundled Encoder</div>
+            <strong>FFmpeg 7.1.1 (SHA256)</strong>
+            <span>Captures via gdigrab + DirectShow, mixes game &amp; mic audio to 160k AAC, encodes H.264, and publishes FLV/RTMP(S).</span>
+          </div>
+        </div>
+        <div class="code-block">
+          <pre>gdigrab (desktop) → scale (aspect-safe) + pad + fps + yuv420p → [NVENC | QSV | AMF | libx264] (2s GOP)
+dshow (virtual-audio-capturer [vol] + mic [vol]) → amix (normalize=0) → AAC 160k 44.1kHz ──▶ FLV / RTMP(S)</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INSTALL -->
+  <section class="section" id="install">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">Get Started</span>
+        <h2>Install in seconds on Windows 10 &amp; 11 (x64)</h2>
+        <p class="section-lead">Requires Windows 10 (build 19041 / 20H1+) or Windows 11 x64 and Xbox Game Bar. FFmpeg 7.1.1 is bundled — zero separate setup required.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <span class="badge badge-ok" style="margin-bottom: 12px;">Recommended</span>
+          <h3>Microsoft Store &amp; Release v1.0.0</h3>
+          <p>Install <strong>VetTV Direct Stream</strong> (publisher: <strong>Vet GamingTV</strong>) from the Microsoft Store, or grab the verified <strong>v1.0.0</strong> Store bundle and checksums directly from GitHub Releases.</p>
+          <ul class="release-list">
+            <li><span><strong>Step 1:</strong> Install the package (FFmpeg 7.1.1 is bundled automatically).</span></li>
+            <li><span><strong>Step 2:</strong> Press <code>Win+G</code>, open the Widget Menu, and pin <strong>Direct Stream</strong>.</span></li>
+            <li><span><strong>Step 3:</strong> Optionally pin <strong>Direct Stream Chat</strong> for floating platform chat.</span></li>
+            <li><span><strong>Step 4:</strong> Pick your platform, paste your stream key, and hit <strong>START STREAMING</strong>.</span></li>
+          </ul>
+          <div style="margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px;">
+            <a class="btn btn-primary btn-sm" href="https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/releases/latest" target="_blank" rel="noopener">GitHub Release v1.0.0 ↗</a>
+            <a class="btn btn-sm" href="https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/blob/main/INSTALL.md" target="_blank" rel="noopener">Full Install Guide</a>
+          </div>
+        </div>
+
+        <div class="card">
+          <span class="badge badge-cyan" style="margin-bottom: 12px;">Developers</span>
+          <h3>Build from Source</h3>
+          <p>Requires Visual Studio with the <strong>UWP development</strong> workload, Windows SDK <code>10.0.26100</code>, and the <strong>.NET 8 SDK</strong>.</p>
+          <div class="code-block">
+            <button type="button" class="copy-btn" data-copy="git clone https://github.com/VetTV-Studios/VetTV-DirectStream-Widget.git&#10;cd VetTV-DirectStream-Widget&#10;.\scripts\Get-BundledFfmpeg.ps1&#10;dotnet test StreamerHost.Tests\StreamerHost.Tests.csproj -c Release&#10;dotnet publish StreamerHost\StreamerHost.csproj -c Release -r win-x64 --self-contained true">Copy</button>
+            <pre>git clone https://github.com/VetTV-Studios/VetTV-DirectStream-Widget.git
+cd VetTV-DirectStream-Widget
+.\scripts\Get-BundledFfmpeg.ps1
+dotnet test StreamerHost.Tests\StreamerHost.Tests.csproj -c Release
+dotnet publish StreamerHost\StreamerHost.csproj -c Release -r win-x64 --self-contained true</pre>
+          </div>
+          <p style="margin-top: 12px; font-size: 0.86rem;">Then open <code>XboxGameBarDirectStreamWidget.sln</code>, build <strong>Release | x64</strong>, right-click <code>DirectStreamWidget</code> → <strong>Deploy</strong>, and press <kbd>Win+G</kbd>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RELEASE v1.0.0 -->
+  <section class="section" id="release">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">Release Notes</span>
+        <h2>What's new in v1.0.0</h2>
+        <p class="section-lead">Our first official GitHub Release delivers critical encoder fixes, true auto-reconnect, UI modernization, and automated CI verification.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Streaming Engine &amp; Reliability</h3>
+          <ul class="release-list">
+            <li><span><strong>Real Auto Hardware Probe:</strong> Tests NVENC → QSV → AMF with a 1-frame null encode before streaming, falling back cleanly to <code>libx264</code> on CPU-only rigs.</span></li>
+            <li><span><strong>AMD AMF Fixed:</strong> Emits valid <code>-quality balanced -usage ultralowlatency</code> flags instead of unsupported <code>-preset</code>.</span></li>
+            <li><span><strong>Auto-Reconnect:</strong> Exponential backoff (<code>2s–30s</code>) automatically recovers dropped streams when enabled in Settings.</span></li>
+            <li><span><strong>Zero Stdout Deadlock:</strong> Disabled unread stdout redirection and switched to native <code>ProcessStartInfo.ArgumentList</code>.</span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Widget UX, Chat &amp; Quality</h3>
+          <ul class="release-list">
+            <li><span><strong>Scrollable Neon Card UI:</strong> Controls never clip on compact Game Bar windows, with pinned Start/Stop state colors and Clear Log.</span></li>
+            <li><span><strong>Settings &amp; URL Memory:</strong> Wired <code>PreferredFps</code>, saved quality/encoder/audio choices, and isolated per-platform custom RTMP URLs for Kick &amp; Rumble.</span></li>
+            <li><span><strong>Smarter Chat Overlay:</strong> Paste full Twitch/Kick URLs or hyphenated Kick slugs, plus one-click Reload.</span></li>
+            <li><span><strong>Automated Unit Tests:</strong> Added xUnit test suite verified in GitHub Actions alongside every <code>.msixupload</code> build.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div>
+      <strong style="color: var(--txt);">VetTV Direct Stream Widget v1.0.0</strong> · MIT License · Copyright &copy; 2026 VetTV Studios
+    </div>
+    <div class="footer-links">
+      <a href="https://github.com/VetTV-Studios/VetTV-DirectStream-Widget" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/releases/latest" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+      <a href="./PRIVACY.html">Privacy Policy</a>
+      <a href="https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/issues" target="_blank" rel="noopener">Issues</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  const presets = {
+    VetTV:    { url: 'rtmp://ingest.vettv.com/live', chat: 'https://vettvstudios.com/live' },
+    Twitch:   { url: 'rtmp://live.twitch.tv/app', chat: 'https://www.twitch.tv/popout/vettv/chat?popout=' },
+    YouTube:  { url: 'rtmp://a.rtmp.youtube.com/live2', chat: 'https://www.youtube.com/live_chat?is_popout=1&v=dQw4w9WgXcQ' },
+    Facebook: { url: 'rtmps://live-api-s.facebook.com:443/rtmp', chat: 'https://www.facebook.com/vettvstudios/live' },
+    Kick:     { url: 'rtmps://fa723fc1b171.global-contribute.live-video.net/app', chat: 'https://kick.com/vettv/chatroom' },
+    Rumble:   { url: 'rtmp://live.rumble.com/live', chat: 'https://rumble.com/vettv/live' },
+    Custom:   { url: 'rtmp://stream.example.com/live/{stream_key}', chat: 'https://chat.example.com/room' }
+  };
+
+  const tabStream = document.getElementById('tabStream');
+  const tabChat = document.getElementById('tabChat');
+  const panelStream = document.getElementById('panelStream');
+  const panelChat = document.getElementById('panelChat');
+  const simPlatform = document.getElementById('simPlatform');
+  const simQuality = document.getElementById('simQuality');
+  const simRtmp = document.getElementById('simRtmp');
+  const simEncoder = document.getElementById('simEncoder');
+  const simGameVol = document.getElementById('simGameVol');
+  const simMicVol = document.getElementById('simMicVol');
+  const simGameVolVal = document.getElementById('simGameVolVal');
+  const simMicVolVal = document.getElementById('simMicVolVal');
+  const simMuteMic = document.getElementById('simMuteMic');
+  const simStartBtn = document.getElementById('simStartBtn');
+  const simStatusBar = document.getElementById('simStatusBar');
+  const simStatusText = document.getElementById('simStatusText');
+  const simTimer = document.getElementById('simTimer');
+  const simLog = document.getElementById('simLog');
+  const simChatHeader = document.getElementById('simChatHeader');
+  const simChatTarget = document.getElementById('simChatTarget');
+
+  let isLive = false;
+  let timerId = null;
+  let startedAt = 0;
+
+  function ts() {
+    const d = new Date();
+    return '[' + d.toTimeString().slice(0, 8) + '] ';
+  }
+
+  function appendLog(line) {
+    simLog.textContent += (simLog.textContent ? '\n' : '') + ts() + line;
+    simLog.scrollTop = simLog.scrollHeight;
+  }
+
+  function syncPlatform() {
+    const key = simPlatform.value;
+    const p = presets[key] || presets.Twitch;
+    simRtmp.value = p.url;
+    simChatHeader.textContent = key.toUpperCase() + ' CHAT';
+    simChatTarget.value = p.chat;
+  }
+
+  tabStream.addEventListener('click', () => {
+    tabStream.classList.add('active');
+    tabChat.classList.remove('active');
+    tabStream.setAttribute('aria-selected', 'true');
+    tabChat.setAttribute('aria-selected', 'false');
+    panelStream.hidden = false;
+    panelChat.hidden = true;
+  });
+
+  tabChat.addEventListener('click', () => {
+    tabChat.classList.add('active');
+    tabStream.classList.remove('active');
+    tabChat.setAttribute('aria-selected', 'true');
+    tabStream.setAttribute('aria-selected', 'false');
+    panelChat.hidden = false;
+    panelStream.hidden = true;
+  });
+
+  simPlatform.addEventListener('change', syncPlatform);
+  simGameVol.addEventListener('input', () => { simGameVolVal.textContent = simGameVol.value + '%'; });
+  simMicVol.addEventListener('input', () => { simMicVolVal.textContent = simMicVol.value + '%'; });
+
+  simStartBtn.addEventListener('click', () => {
+    if (isLive) {
+      isLive = false;
+      clearInterval(timerId);
+      simTimer.textContent = '';
+      simStatusBar.dataset.state = 'idle';
+      simStatusText.textContent = 'Idle';
+      simStartBtn.textContent = 'START STREAMING';
+      simStartBtn.classList.remove('live');
+      appendLog('Stop confirmed; FFmpeg publisher terminated cleanly.');
+      return;
+    }
+
+    const enc = simEncoder.value === 'Auto' ? 'h264_nvenc' : simEncoder.value;
+    const q = simQuality.value;
+    const gVol = (Number(simGameVol.value) / 100).toFixed(2);
+    const mVol = simMuteMic.checked ? 'muted' : (Number(simMicVol.value) / 100).toFixed(2);
+
+    simStatusBar.dataset.state = 'connecting';
+    simStatusText.textContent = 'Connecting...';
+    simStartBtn.disabled = true;
+    simLog.textContent = '';
+    appendLog('Connected to StreamerHost via DirectStreamService.');
+    if (simEncoder.value === 'Auto') {
+      appendLog('Auto encoder detected: ' + enc + ' (1-frame GPU probe OK).');
+    }
+    appendLog('Audio mix: game=' + gVol + ', mic=' + mVol + ' (amix normalize=0, AAC 160k).');
+    appendLog('Starting FFmpeg (' + enc + ', ' + q + ') -> [redacted RTMP target]');
+
+    setTimeout(() => {
+      isLive = true;
+      startedAt = Date.now();
+      simStartBtn.disabled = false;
+      simStatusBar.dataset.state = 'live';
+      simStatusText.textContent = 'Sending (not confirmed)';
+      simStartBtn.textContent = 'STOP STREAMING';
+      simStartBtn.classList.add('live');
+      appendLog('Output #0, flv, to [redacted RTMP target] opened.');
+      appendLog('Auto-reconnect armed (2s -> 5s -> 10s -> 20s -> 30s).');
+      simTimer.textContent = '00:00:00';
+      timerId = setInterval(() => {
+        const s = Math.floor((Date.now() - startedAt) / 1000);
+        const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+        const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+        const ss = String(s % 60).padStart(2, '0');
+        simTimer.textContent = hh + ':' + mm + ':' + ss;
+      }, 1000);
+    }, 550);
+  });
+
+  document.querySelectorAll('.copy-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const text = btn.getAttribute('data-copy');
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      } catch (_) {}
+    });
+  });
+
+  syncPlatform();
+})();
+</script>
+
+</body>
+</html>

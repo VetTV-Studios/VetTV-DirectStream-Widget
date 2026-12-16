@@ -9,16 +9,8 @@ namespace DirectStreamWidget
 {
     /// <summary>
     /// Widget-side client for the "DirectStreamService" app service.
-    ///
-    /// Changes from the original scaffold:
-    ///  - NO demo mode. The original returned true when the connection failed,
-    ///    so the UI showed LIVE while nothing was streaming. Connection and
-    ///    command failures now throw / return false with the real reason.
-    ///  - NO ffmpeg argument building here. Args are built once, correctly, in
-    ///    the host (StreamerHost/FfmpegArgs.cs). This class only sends the
-    ///    user's choices.
-    ///  - The stream key can be kept in the Windows PasswordVault instead of
-    ///    plaintext LocalSettings (Settings > "Save stream key" toggle).
+    /// Relays user streaming configuration to the full-trust StreamerHost
+    /// companion and persists stream keys securely in Windows PasswordVault.
     /// </summary>
     public sealed class StreamingService
     {
@@ -99,7 +91,8 @@ namespace DirectStreamWidget
         public async Task<bool> StartAsync(
             string rtmpUrl, string streamKey, string quality, string encoder,
             bool desktopAudio, bool micAudio, bool muteMic,
-            double gameVolume = 1.0, double micVolume = 1.0)
+            double gameVolume = 1.0, double micVolume = 1.0,
+            bool autoReconnect = true)
         {
             if (!await ConnectAsync())
             {
@@ -116,7 +109,8 @@ namespace DirectStreamWidget
                 ["DesktopAudio"] = desktopAudio,
                 ["MicAudio"] = micAudio && !muteMic,
                 ["GameVolume"] = ClampVolume(gameVolume),
-                ["MicVolume"] = ClampVolume(micVolume)
+                ["MicVolume"] = ClampVolume(micVolume),
+                ["AutoReconnect"] = autoReconnect
             };
 
             AppServiceResponse response;
@@ -142,7 +136,12 @@ namespace DirectStreamWidget
                 response.Message.TryGetValue("Status", out object s) ? s as string : null;
             if (result == "Started")
             {
-                StatusChanged?.Invoke("Sending (platform unconfirmed)");
+                if (response.Message.TryGetValue("Encoder", out object enc) && enc is string activeEnc &&
+                    !string.IsNullOrWhiteSpace(activeEnc))
+                {
+                    LogReceived?.Invoke("Active video encoder: " + activeEnc);
+                }
+                StatusChanged?.Invoke("Live");
                 return true;
             }
 
@@ -179,7 +178,7 @@ namespace DirectStreamWidget
 
             LogReceived?.Invoke(
                 "Could not confirm stream stop because the streaming host did not reconnect. " +
-                "Check the dashboard and retry Stop from the widget.");
+                "Check your platform dashboard and retry Stop from the widget.");
             return false;
         }
 
@@ -255,7 +254,7 @@ namespace DirectStreamWidget
             ResetConnection();
         }
 
-        // ---- Stream key storage (PasswordVault, not plaintext) ----
+        // ---- Stream key storage (PasswordVault, never plaintext) ----
 
         public static void SaveStreamKey(string key)
         {

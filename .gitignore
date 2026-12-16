@@ -17,5 +17,6 @@ local.settings.json
 *.appxbundle
 *.appxupload
 artifacts/
+release-assets/
 StreamerHost/ffmpeg/ffmpeg.exe
 StreamerHost/ffmpeg/LICENSE-ffmpeg.txt

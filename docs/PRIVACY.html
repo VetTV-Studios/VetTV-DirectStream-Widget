@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — VetTV Direct Stream | VetTV Studios</title>
+  <meta name="description" content="Privacy Policy for VetTV Direct Stream Xbox Game Bar widget by Vet GamingTV / VetTV Studios. Zero analytics, zero telemetry, local-only stream key storage.">
+  <link rel="canonical" href="https://vettv-studios.github.io/VetTV-DirectStream-Widget/PRIVACY.html">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icon32.png">
+  <meta name="theme-color" content="#080414">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="./">
+      <img src="./assets/icon128.png" alt="VetTV Direct Stream icon" width="34" height="34">
+      <span>Direct Stream<small>by VetTV Studios</small></span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="./#features">Features</a>
+      <a href="./#platforms">Platforms</a>
+      <a href="./#install">Install</a>
+      <a href="./PRIVACY.html" style="color: var(--cyan-hi);">Privacy</a>
+    </nav>
+    <div class="header-cta">
+      <a class="btn btn-sm" href="./">← Back to Home</a>
+    </div>
+  </div>
+</header>
+
+<main class="prose-wrap">
+  <article class="prose-card">
+    <div class="eyebrow"><span class="eyebrow-dot"></span>Effective Date: 2026-12-16 · Publisher: Vet GamingTV</div>
+    <h1>Privacy Policy — VetTV Direct Stream</h1>
+    <p>
+      VetTV Direct Stream ("Direct Stream") is an Xbox Game Bar widget for Windows that broadcasts your gameplay directly to a streaming platform you choose (Twitch, YouTube, Facebook, Kick, Rumble, VetTV, or a custom RTMP server).
+    </p>
+    <p>
+      <strong>The app has no backend of its own: Vet GamingTV / VetTV Studios operates no server that receives, stores, or sells your personal data, and the app contains no analytics, advertising, or telemetry SDKs.</strong>
+    </p>
+
+    <h2>What the app accesses, and why</h2>
+    <div class="table-wrap" style="margin: 16px 0;">
+      <table>
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th>How it is used</th>
+            <th>Where it goes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Desktop / game screen</strong></td>
+            <td>Captured locally and encoded as your broadcast video</td>
+            <td>Only to the RTMP/RTMPS ingest URL <strong>you</strong> select</td>
+          </tr>
+          <tr>
+            <td><strong>Microphone audio</strong></td>
+            <td>Mixed into your broadcast when enabled</td>
+            <td>Only to the RTMP/RTMPS ingest URL you select</td>
+          </tr>
+          <tr>
+            <td><strong>Desktop / game audio</strong></td>
+            <td>Mixed into your broadcast when enabled</td>
+            <td>Only to the RTMP/RTMPS ingest URL you select</td>
+          </tr>
+          <tr>
+            <td><strong>Stream key</strong></td>
+            <td>Authenticates your broadcast with your chosen platform</td>
+            <td>Sent only to that platform's ingest server; stored locally in Windows Credential Vault when enabled</td>
+          </tr>
+          <tr>
+            <td><strong>Preferences</strong></td>
+            <td>Remembers platform, quality, encoder, audio levels, and chat target</td>
+            <td>Stored only on your device (Windows app <code>LocalSettings</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Diagnostic log</strong></td>
+            <td>Helps you troubleshoot failed streams</td>
+            <td>Stored only on your device; stream keys and RTMP targets are redacted automatically</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Storage on your device</h2>
+    <ul>
+      <li><strong>Stream key:</strong> When "Save stream key" is enabled in Settings, the key is stored in Windows Credential Manager (<code>PasswordVault</code>). When disabled, the key is cleared and never persisted. Stream keys are never written to plaintext settings files.</li>
+      <li><strong>Settings and logs:</strong> Live exclusively in the app's private Windows storage folder and are deleted automatically when you uninstall the app.</li>
+      <li><strong>No cloud sync:</strong> Nothing is transmitted to Vet GamingTV or any third-party analytics service.</li>
+    </ul>
+
+    <h2>Third parties</h2>
+    <ul>
+      <li>Your live broadcast (video, audio, and stream key) goes directly from your PC to the streaming platform <strong>you</strong> pick. That platform's privacy policy governs how it handles your stream.</li>
+      <li>The companion <strong>Direct Stream Chat</strong> widget renders your chosen platform's HTTPS chat page in an embedded browser view. Any sign-in, cookies, or tracking on those pages are controlled solely by that platform.</li>
+      <li>The package bundles the open-source <strong>FFmpeg 7.1.1</strong> encoder (GPLv3; see <code>THIRD-PARTY-NOTICES.md</code>). FFmpeg runs locally and makes no network connections other than the RTMP/RTMPS stream you explicitly start.</li>
+    </ul>
+
+    <h2>Children</h2>
+    <p>This app is a creator broadcasting utility intended for users who hold accounts on live-streaming platforms; it does not knowingly collect personal data from children.</p>
+
+    <h2>Changes &amp; Contact</h2>
+    <p>
+      Material changes to this policy will be posted at this address with an updated effective date. Questions or support inquiries: <strong><a href="mailto:vetgaming1982@outlook.com">vetgaming1982@outlook.com</a></strong>.
+    </p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div><strong style="color: var(--txt);">VetTV Direct Stream</strong> · Publisher: Vet GamingTV (VetTV Studios)</div>
+    <div class="footer-links">
+      <a href="./">Home</a>
+      <a href="https://github.com/VetTV-Studios/VetTV-DirectStream-Widget" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

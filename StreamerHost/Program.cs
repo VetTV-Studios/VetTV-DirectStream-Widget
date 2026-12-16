@@ -15,18 +15,9 @@ using Windows.Foundation.Collections;
 // Launched by the widget via FullTrustProcessLauncher (see the
 // windows.fullTrustProcess extension in Package.appxmanifest). It connects to
 // the "DirectStreamService" app service hosted by the widget process, registers
-// itself with Role=Host, and then waits for Start/Stop commands relayed from
-// the widget UI. All ffmpeg work happens here, never in the widget process.
-//
-// Changes from the scaffold:
-//  - Uses the single shared FfmpegArgs builder (resolution/1440p applied,
-//    per-encoder presets, valid multi-device dshow audio, PATH search).
-//  - No hardcoded "Microphone (Realtek(R) Audio)": audio devices are
-//    enumerated from ffmpeg itself.
-//  - "Auto" encoder resolves against the encoders the installed ffmpeg
-//    actually has, instead of always assuming NVENC.
-//  - Start failures are reported back with the real error instead of the
-//    widget pretending the stream is live.
+// itself with Role=Host, and handles Start/Stop/Ping commands relayed from the
+// widget UI. All FFmpeg capture, hardware encoder probing, audio mixing, and
+// auto-reconnect happen here, never in the sandboxed UWP widget process.
 
 var serviceConnection = new AppServiceConnection
 {
@@ -35,14 +26,35 @@ var serviceConnection = new AppServiceConnection
 };
 
 var appServiceExit = new ManualResetEventSlim(false);
+var sessionLock = new SemaphoreSlim(1, 1);
 Process ffmpegProcess = null;
 ChildProcessJob ffmpegJob = null;
 TaskCompletionSource<bool> ffmpegExited = null;
+CancellationTokenSource reconnectCts = null;
+bool stopRequested = false;
+string cachedAutoEncoder = null;
 AppServiceConnection connection = serviceConnection;
 string logPath = null;
 
-async Task StopFfmpegAsync()
+void CancelReconnectLoop()
 {
+    CancellationTokenSource cts = reconnectCts;
+    reconnectCts = null;
+    if (cts != null)
+    {
+        try { cts.Cancel(); } catch { }
+        cts.Dispose();
+    }
+}
+
+async Task StopFfmpegAsync(bool userRequested = true)
+{
+    if (userRequested)
+    {
+        stopRequested = true;
+        CancelReconnectLoop();
+    }
+
     Process process = ffmpegProcess;
     ChildProcessJob job = ffmpegJob;
     TaskCompletionSource<bool> exitSignal = ffmpegExited;
@@ -117,32 +129,107 @@ async Task LogAsync(string text)
     await SendToWidget(new ValueSet { ["Log"] = text });
 }
 
-bool IsUsefulDiagnostic(string text)
+string RunAndCapture(string exe, IEnumerable<string> arguments, int timeoutMs = 30000, out int exitCode)
 {
-    if (text.Contains("passing through packet", StringComparison.OrdinalIgnoreCase) ||
-        Regex.IsMatch(text, @"\bframe=\s*\d+", RegexOptions.IgnoreCase))
+    var psi = new ProcessStartInfo(exe)
     {
-        return false;
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        UseShellExecute = false,
+        CreateNoWindow = true
+    };
+    foreach (string arg in arguments)
+    {
+        psi.ArgumentList.Add(arg);
     }
 
-    return Regex.IsMatch(
-        text,
-        @"\b(error|failed|warning|denied|refused|rejected|invalid|timeout|handshake|publish|rtmp)\b",
-        RegexOptions.IgnoreCase) ||
-        text.Contains("Starting connection attempt", StringComparison.OrdinalIgnoreCase) ||
-        text.Contains("Successfully connected", StringComparison.OrdinalIgnoreCase) ||
-        text.StartsWith("Input #", StringComparison.OrdinalIgnoreCase) ||
-        text.StartsWith("Output #", StringComparison.OrdinalIgnoreCase) ||
-        text.StartsWith("Stream mapping:", StringComparison.OrdinalIgnoreCase) ||
-        Regex.IsMatch(text, @"^\s*Stream #\d+:\d+: (Video|Audio):", RegexOptions.IgnoreCase);
+    using var proc = Process.Start(psi);
+    if (proc == null)
+    {
+        throw new InvalidOperationException("Could not start ffmpeg to inspect its capabilities.");
+    }
+
+    Task<string> stdout = proc.StandardOutput.ReadToEndAsync();
+    Task<string> stderr = proc.StandardError.ReadToEndAsync();
+    if (!proc.WaitForExit(timeoutMs))
+    {
+        try { proc.Kill(true); } catch { }
+        throw new TimeoutException("Timed out while querying ffmpeg capabilities.");
+    }
+    Task.WaitAll(stdout, stderr);
+    exitCode = proc.ExitCode;
+    return stdout.Result + Environment.NewLine + stderr.Result;
 }
 
-List<string> ListEncoders(string ffmpeg)
+List<string> ListCompiledEncoders(string ffmpeg)
 {
-    var output = RunAndCapture(ffmpeg, "-hide_banner -encoders");
-    return new[] { "h264_nvenc", "h264_qsv", "h264_amf", "libx264" }
-        .Where(e => output.Contains(e))
+    string output = RunAndCapture(ffmpeg, new[] { "-hide_banner", "-encoders" }, 15000, out _);
+    return FfmpegArgs.AutoEncoderPriority
+        .Where(e => output.Contains(e, StringComparison.Ordinal))
         .ToList();
+}
+
+bool TestEncoderWorks(string ffmpeg, string encoder)
+{
+    // Software libx264 needs no GPU driver check once listed in -encoders.
+    if (string.Equals(encoder, "libx264", StringComparison.OrdinalIgnoreCase))
+    {
+        return true;
+    }
+
+    try
+    {
+        var probeArgs = new[]
+        {
+            "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "color=c=black:s=256x144:d=0.04",
+            "-frames:v", "1",
+            "-c:v", encoder,
+            "-f", "null", "-"
+        };
+        RunAndCapture(ffmpeg, probeArgs, 6000, out int exitCode);
+        return exitCode == 0;
+    }
+    catch (Exception ex)
+    {
+        WriteLocalLog($"Hardware encoder probe for {encoder} failed: {ex.Message}");
+        return false;
+    }
+}
+
+async Task<string> ResolveWorkingEncoderAsync(string ffmpeg, string requested)
+{
+    if (!FfmpegArgs.IsAutoEncoder(requested))
+    {
+        return FfmpegArgs.ResolveEncoder(requested, null);
+    }
+
+    if (!string.IsNullOrEmpty(cachedAutoEncoder))
+    {
+        return cachedAutoEncoder;
+    }
+
+    List<string> compiled = ListCompiledEncoders(ffmpeg);
+    foreach (string candidate in FfmpegArgs.AutoEncoderPriority)
+    {
+        if (!compiled.Contains(candidate))
+        {
+            continue;
+        }
+
+        if (TestEncoderWorks(ffmpeg, candidate))
+        {
+            cachedAutoEncoder = candidate;
+            await LogAsync("Auto encoder detected: " + candidate);
+            return candidate;
+        }
+
+        WriteLocalLog("Encoder " + candidate + " is compiled in FFmpeg but unavailable on this GPU; checking next.");
+    }
+
+    cachedAutoEncoder = "libx264";
+    await LogAsync("No hardware H.264 encoder available; using libx264 (CPU).");
+    return cachedAutoEncoder;
 }
 
 async Task<List<string>> ListAudioDevicesAsync(string ffmpeg)
@@ -150,7 +237,11 @@ async Task<List<string>> ListAudioDevicesAsync(string ffmpeg)
     string output;
     try
     {
-        output = RunAndCapture(ffmpeg, "-hide_banner -list_devices true -f dshow -i dummy");
+        output = RunAndCapture(
+            ffmpeg,
+            new[] { "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy" },
+            15000,
+            out _);
     }
     catch (Exception ex)
     {
@@ -173,54 +264,247 @@ async Task<List<string>> ListAudioDevicesAsync(string ffmpeg)
     return devices;
 }
 
-string RunAndCapture(string exe, string arguments)
+async Task<bool> LaunchFfmpegOnceAsync(
+    string ffmpeg,
+    QualityPreset quality,
+    string encoder,
+    IReadOnlyList<string> audioDevices,
+    IReadOnlyList<double> audioVolumes,
+    string url,
+    string key,
+    string target,
+    bool autoReconnect)
 {
-    var psi = new ProcessStartInfo(exe, arguments)
+    var args = FfmpegArgs.Build(quality, encoder, audioDevices, audioVolumes, target);
+    await LogAsync("Starting FFmpeg (" + encoder + ", " + quality.Label + "); waiting for RTMP output to open.");
+
+    await StopFfmpegAsync(userRequested: false);
+    var outputReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var processExited = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var job = new ChildProcessJob();
+    var psi = new ProcessStartInfo(ffmpeg)
     {
-        RedirectStandardOutput = true,
         RedirectStandardError = true,
+        // Never redirect stdout without consuming it, or FFmpeg can deadlock if the pipe fills.
+        RedirectStandardOutput = false,
         UseShellExecute = false,
         CreateNoWindow = true
     };
-    using var proc = Process.Start(psi);
-    if (proc == null)
+    foreach (string arg in args)
     {
-        throw new InvalidOperationException("Could not start ffmpeg to inspect its capabilities.");
+        psi.ArgumentList.Add(arg);
     }
 
-    Task<string> stdout = proc.StandardOutput.ReadToEndAsync();
-    Task<string> stderr = proc.StandardError.ReadToEndAsync();
-    if (!proc.WaitForExit(30000))
+    var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
+    bool streamOpened = false;
+
+    process.ErrorDataReceived += async (_, e) =>
     {
-        proc.Kill(true);
-        throw new TimeoutException("Timed out while querying ffmpeg capabilities.");
+        if (!string.IsNullOrWhiteSpace(e.Data))
+        {
+            string diagnostic = StreamHelpers.RedactSecrets(e.Data, target, url, key);
+            if (diagnostic.Contains("Output #0, flv,", StringComparison.OrdinalIgnoreCase))
+            {
+                streamOpened = true;
+                outputReady.TrySetResult(true);
+            }
+            if (StreamHelpers.IsUsefulDiagnostic(diagnostic))
+            {
+                await LogAsync(diagnostic);
+            }
+        }
+    };
+
+    process.Exited += (_, _) =>
+    {
+        int code = -1;
+        try
+        {
+            code = process.ExitCode;
+            WriteLocalLog("ffmpeg exited with code " + code + ".");
+        }
+        catch (InvalidOperationException)
+        {
+            WriteLocalLog("ffmpeg exited.");
+        }
+
+        outputReady.TrySetResult(false);
+        processExited.TrySetResult(true);
+
+        bool shouldReconnect = autoReconnect && streamOpened && !stopRequested;
+        if (shouldReconnect)
+        {
+            _ = RunReconnectLoopAsync(ffmpeg, quality, encoder, audioDevices, audioVolumes, url, key, target);
+        }
+        else if (!stopRequested)
+        {
+            _ = SendToWidget(new ValueSet { ["Status"] = "Idle" });
+        }
+    };
+
+    bool processStarted = false;
+    try
+    {
+        processStarted = process.Start();
+        if (!processStarted)
+        {
+            throw new InvalidOperationException("FFmpeg process did not start.");
+        }
+        job.Assign(process);
+        ffmpegProcess = process;
+        ffmpegJob = job;
+        ffmpegExited = processExited;
+        WriteLocalLog("ffmpeg process started with PID " + process.Id + ".");
+        process.BeginErrorReadLine();
     }
-    Task.WaitAll(stdout, stderr);
-    return stdout.Result + Environment.NewLine + stderr.Result;
+    catch
+    {
+        if (processStarted)
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(true);
+                }
+            }
+            catch (Exception cleanupException)
+            {
+                WriteLocalLog("Cleaning up FFmpeg after startup failed: " + cleanupException.Message);
+            }
+        }
+        job.Dispose();
+        process.Dispose();
+        if (ReferenceEquals(ffmpegProcess, process))
+        {
+            ffmpegProcess = null;
+            ffmpegJob = null;
+            ffmpegExited = null;
+        }
+        throw;
+    }
+
+    Task completed = await Task.WhenAny(outputReady.Task, Task.Delay(TimeSpan.FromSeconds(20)));
+    if (completed != outputReady.Task)
+    {
+        await StopFfmpegAsync(userRequested: false);
+        throw new TimeoutException(
+            "FFmpeg did not open the RTMP output within 20 seconds. Check the log for connection errors and verify the ingest URL.");
+    }
+
+    if (!await outputReady.Task)
+    {
+        throw new InvalidOperationException(
+            "FFmpeg exited before opening the RTMP output. Check the log for details.");
+    }
+
+    return true;
+}
+
+async Task RunReconnectLoopAsync(
+    string ffmpeg,
+    QualityPreset quality,
+    string encoder,
+    IReadOnlyList<string> audioDevices,
+    IReadOnlyList<double> audioVolumes,
+    string url,
+    string key,
+    string target)
+{
+    CancelReconnectLoop();
+    var cts = new CancellationTokenSource();
+    reconnectCts = cts;
+    CancellationToken token = cts.Token;
+
+    await SendToWidget(new ValueSet { ["Status"] = "Reconnecting" });
+
+    for (int attempt = 0; attempt < StreamHelpers.MaxReconnectAttempts; attempt++)
+    {
+        if (stopRequested || token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        int delaySeconds = StreamHelpers.GetReconnectDelaySeconds(attempt);
+        await LogAsync(
+            $"Stream interrupted. Auto-reconnecting in {delaySeconds}s " +
+            $"(attempt {attempt + 1}/{StreamHelpers.MaxReconnectAttempts})...");
+
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(delaySeconds), token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (stopRequested || token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        try
+        {
+            await sessionLock.WaitAsync(token);
+            try
+            {
+                if (stopRequested || token.IsCancellationRequested)
+                {
+                    return;
+                }
+                await LaunchFfmpegOnceAsync(
+                    ffmpeg, quality, encoder, audioDevices, audioVolumes,
+                    url, key, target, autoReconnect: true);
+            }
+            finally
+            {
+                sessionLock.Release();
+            }
+
+            await LogAsync("Auto-reconnect succeeded; RTMP output reopened.");
+            await SendToWidget(new ValueSet { ["Status"] = "Live" });
+            return;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            string safe = StreamHelpers.RedactSecrets(ex.Message, target, url, key);
+            await LogAsync($"Reconnect attempt {attempt + 1} failed: {safe}");
+        }
+    }
+
+    if (!stopRequested)
+    {
+        await LogAsync("Auto-reconnect exhausted all attempts. Returning to Idle.");
+        await SendToWidget(new ValueSet { ["Status"] = "Idle" });
+    }
 }
 
 async Task<ValueSet> HandleStart(ValueSet message)
 {
     WriteLocalLog("Received Start command.");
+    await sessionLock.WaitAsync();
     try
     {
+        stopRequested = false;
+        CancelReconnectLoop();
         return await HandleStartCore(message);
     }
     catch (Exception ex)
     {
         string key = message.TryGetValue("StreamKey", out object keyValue) ? keyValue as string ?? string.Empty : string.Empty;
         string url = message.TryGetValue("RtmpUrl", out object urlValue) ? urlValue as string ?? string.Empty : string.Empty;
-        string error = ex.Message;
-        if (!string.IsNullOrEmpty(key))
-        {
-            error = error.Replace(key, "[redacted]", StringComparison.Ordinal);
-        }
-        if (!string.IsNullOrEmpty(url))
-        {
-            error = error.Replace(url, "[redacted RTMP URL]", StringComparison.OrdinalIgnoreCase);
-        }
+        string error = StreamHelpers.RedactSecrets(ex.Message, null, url, key);
         await LogAsync("Starting the stream failed: " + error);
         return new ValueSet { ["Status"] = "Error", ["Error"] = error };
+    }
+    finally
+    {
+        sessionLock.Release();
     }
 }
 
@@ -232,18 +516,16 @@ async Task<ValueSet> HandleStartCore(ValueSet message)
         return new ValueSet
         {
             ["Status"] = "Error",
-            ["Error"] = "ffmpeg.exe not found. Put ffmpeg.exe next to StreamerHost.exe or add ffmpeg to PATH (see Settings)."
+            ["Error"] = "ffmpeg.exe not found. Reinstall from Microsoft Store or place ffmpeg.exe next to StreamerHost.exe / on PATH."
         };
     }
 
     string GetString(string key) =>
         message.TryGetValue(key, out object v) ? v as string ?? string.Empty : string.Empty;
-    bool GetBool(string key) =>
-        message.TryGetValue(key, out object v) && v is bool b && b;
+    bool GetBool(string key, bool defaultValue = false) =>
+        message.TryGetValue(key, out object v) && v is bool b ? b : defaultValue;
     double GetVolume(string key)
     {
-        // Mixer v2 gains arrive as doubles (0.0-1.0 from the widget sliders).
-        // Absent (older widget) means unity; clamp defensively to 0.0-2.0.
         if (!message.TryGetValue(key, out object v)) return 1.0;
         double value;
         if (v is double d) value = d;
@@ -254,9 +536,14 @@ async Task<ValueSet> HandleStartCore(ValueSet message)
         return value > 2.0 ? 2.0 : value;
     }
 
+    string url = GetString("RtmpUrl").Trim();
+    string key = GetString("StreamKey").Trim();
+    string target = StreamHelpers.BuildTargetUrl(url, key);
+
     var quality = QualityPresets.Resolve(GetString("Quality"));
-    var encoders = ListEncoders(ffmpeg);
-    string encoder = FfmpegArgs.ResolveEncoder(GetString("Encoder"), encoders);
+    string requestedEncoder = GetString("Encoder");
+    string encoder = await ResolveWorkingEncoderAsync(ffmpeg, requestedEncoder);
+    bool autoReconnect = GetBool("AutoReconnect", defaultValue: true);
 
     var audioDevices = new List<string>();
     var audioVolumes = new List<double>();
@@ -288,165 +575,31 @@ async Task<ValueSet> HandleStartCore(ValueSet message)
         }
         else
         {
-            await LogAsync("Mic requested but no microphone device was found by ffmpeg; streaming without mic.");
+            await LogAsync("Mic requested but no microphone device was found by FFmpeg; streaming without mic.");
         }
     }
-
-    string url = GetString("RtmpUrl").Trim();
-    string key = GetString("StreamKey").Trim();
-    string target = BuildTargetUrl(url, key);
-
-    var args = FfmpegArgs.Build(quality, encoder, audioDevices, audioVolumes, target);
-    await LogAsync("Starting ffmpeg (" + encoder + ", " + quality.Label + "); waiting for RTMP output to open.");
 
     try
     {
-        await StopFfmpegAsync();
-        var outputReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var processExited = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var job = new ChildProcessJob();
-        var psi = new ProcessStartInfo(ffmpeg, string.Join(" ", args.Select(QuoteArg)))
-        {
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
-        process.ErrorDataReceived += async (_, e) =>
-        {
-            if (!string.IsNullOrWhiteSpace(e.Data))
-            {
-                string diagnostic = e.Data.Replace(target, "[redacted RTMP target]", StringComparison.OrdinalIgnoreCase);
-                if (!string.IsNullOrEmpty(key))
-                {
-                    diagnostic = diagnostic.Replace(key, "[redacted]", StringComparison.Ordinal);
-                }
-                if (diagnostic.Contains("Output #0, flv,", StringComparison.OrdinalIgnoreCase))
-                {
-                    outputReady.TrySetResult(true);
-                }
-                if (IsUsefulDiagnostic(diagnostic))
-                {
-                    await LogAsync(diagnostic);
-                }
-            }
-        };
-        process.Exited += (_, _) =>
-        {
-            try
-            {
-                WriteLocalLog("ffmpeg exited with code " + process.ExitCode + ".");
-            }
-            catch (InvalidOperationException)
-            {
-                WriteLocalLog("ffmpeg exited.");
-            }
-            outputReady.TrySetResult(false);
-            processExited.TrySetResult(true);
-            _ = SendToWidget(new ValueSet { ["Status"] = "Idle" });
-        };
-        bool processStarted = false;
-        try
-        {
-            processStarted = process.Start();
-            if (!processStarted)
-            {
-                throw new InvalidOperationException("FFmpeg process did not start.");
-            }
-            job.Assign(process);
-            ffmpegProcess = process;
-            ffmpegJob = job;
-            ffmpegExited = processExited;
-            WriteLocalLog("ffmpeg process started with PID " + process.Id + ".");
-            process.BeginErrorReadLine();
-        }
-        catch
-        {
-            if (processStarted)
-            {
-                try
-                {
-                    if (!process.HasExited)
-                    {
-                        process.Kill(true);
-                    }
-                }
-                catch (Exception cleanupException)
-                {
-                    WriteLocalLog("Cleaning up FFmpeg after startup failed: " + cleanupException.Message);
-                }
-            }
-            job.Dispose();
-            process.Dispose();
-            if (ReferenceEquals(ffmpegProcess, process))
-            {
-                ffmpegProcess = null;
-                ffmpegJob = null;
-                ffmpegExited = null;
-            }
-            throw;
-        }
-
-        Task completed = await Task.WhenAny(outputReady.Task, Task.Delay(TimeSpan.FromSeconds(20)));
-        if (completed != outputReady.Task)
-        {
-            await StopFfmpegAsync();
-            const string timeout = "FFmpeg did not open the RTMP output within 20 seconds. Check the log for connection errors and verify the ingest URL.";
-            await LogAsync(timeout);
-            return new ValueSet { ["Status"] = "Error", ["Error"] = timeout };
-        }
-
-        if (!await outputReady.Task)
-        {
-            const string exited = "FFmpeg exited before opening the RTMP output. Check the log for details.";
-            await LogAsync(exited);
-            return new ValueSet { ["Status"] = "Error", ["Error"] = exited };
-        }
+        await LaunchFfmpegOnceAsync(
+            ffmpeg, quality, encoder, audioDevices, audioVolumes,
+            url, key, target, autoReconnect);
 
         await LogAsync("RTMP output opened; FFmpeg is sending encoded data. The streaming platform must still confirm the broadcast.");
-        return new ValueSet { ["Status"] = "Started" };
+        return new ValueSet { ["Status"] = "Started", ["Encoder"] = encoder };
     }
-    catch (Exception ex)
+    catch (Exception ex) when (FfmpegArgs.IsAutoEncoder(requestedEncoder) && encoder != "libx264")
     {
-        WriteLocalLog("Starting ffmpeg process failed: " + ex);
-        return new ValueSet { ["Status"] = "Error", ["Error"] = ex.Message };
+        // Hardware encoder failed at startup even after probe; fall back to x264 once.
+        string safe = StreamHelpers.RedactSecrets(ex.Message, target, url, key);
+        await LogAsync($"Hardware encoder {encoder} failed ({safe}); falling back to libx264 (CPU).");
+        cachedAutoEncoder = "libx264";
+        await LaunchFfmpegOnceAsync(
+            ffmpeg, quality, "libx264", audioDevices, audioVolumes,
+            url, key, target, autoReconnect);
+        await LogAsync("RTMP output opened with libx264 fallback.");
+        return new ValueSet { ["Status"] = "Started", ["Encoder"] = "libx264" };
     }
-}
-
-string BuildTargetUrl(string url, string key)
-{
-    if (string.IsNullOrEmpty(key))
-    {
-        return url;
-    }
-
-    foreach (string placeholder in new[] { "{stream_key}", "{key}" })
-    {
-        if (url.IndexOf(placeholder, StringComparison.OrdinalIgnoreCase) >= 0)
-        {
-            return Regex.Replace(
-                url,
-                Regex.Escape(placeholder),
-                _ => key,
-                RegexOptions.IgnoreCase);
-        }
-    }
-
-    return url.TrimEnd('/') + "/" + key;
-}
-
-string QuoteArg(string arg)
-{
-    if (arg.IndexOfAny(new[] { ' ', '"', '[', ']', ':' }) >= 0 && !arg.StartsWith("audio="))
-    {
-        return "\"" + arg.Replace("\"", "\\\"") + "\"";
-    }
-    if (arg.StartsWith("audio="))
-    {
-        return "\"" + arg.Replace("\"", "\\\"") + "\"";
-    }
-    return arg;
 }
 
 serviceConnection.RequestReceived += async (sender, args) =>
@@ -462,9 +615,10 @@ serviceConnection.RequestReceived += async (sender, args) =>
         }
         else if (command == "Stop")
         {
+            await sessionLock.WaitAsync();
             try
             {
-                await StopFfmpegAsync();
+                await StopFfmpegAsync(userRequested: true);
                 WriteLocalLog("Stop command completed; FFmpeg publisher terminated.");
                 await args.Request.SendResponseAsync(new ValueSet { ["Status"] = "Stopped" });
                 await SendToWidget(new ValueSet { ["Status"] = "Idle" });
@@ -477,6 +631,10 @@ serviceConnection.RequestReceived += async (sender, args) =>
                     ["Status"] = "Error",
                     ["Error"] = ex.Message
                 });
+            }
+            finally
+            {
+                sessionLock.Release();
             }
         }
         else if (command == "Ping")
@@ -513,7 +671,7 @@ appServiceExit.Wait();
 WriteLocalLog("Widget app service closed; stopping StreamerHost.");
 try
 {
-    await StopFfmpegAsync();
+    await StopFfmpegAsync(userRequested: true);
 }
 catch (Exception ex)
 {
