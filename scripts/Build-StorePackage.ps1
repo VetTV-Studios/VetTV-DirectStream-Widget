@@ -48,7 +48,8 @@ try {
     $id = $m.Package.Identity
     if ($id.Name -ne '65128fromeister2009.VetTVDirectStream' -or
         $id.Publisher -ne 'CN=FDC0BAA2-3C8B-4D81-BC95-81C9D1954673' -or
-        $m.Package.Properties.PublisherDisplayName -ne 'Vet GamingTV') {
+        $m.Package.Properties.PublisherDisplayName -ne 'Vet GamingTV' -or
+        $m.Package.Properties.DisplayName -ne 'VetTV DirectStream') {
         throw "Manifest Store identity mismatch."
     }
     Write-Host "Store identity OK: $($id.Name) v$($id.Version)"

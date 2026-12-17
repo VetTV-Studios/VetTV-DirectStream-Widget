@@ -79,6 +79,9 @@ steps:
         if ($m.Package.Properties.PublisherDisplayName -ne 'Vet GamingTV') {
           throw "PublisherDisplayName does not match Partner Center."
         }
+        if ($m.Package.Properties.DisplayName -ne 'VetTV DirectStream') {
+          throw "DisplayName '$($m.Package.Properties.DisplayName)' does not match reserved Partner Center name 'VetTV DirectStream'."
+        }
         Write-Host "Store identity OK: $($id.Name) / $($id.Publisher) / v$($id.Version)"
 
   - task: PowerShell@2
