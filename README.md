@@ -6,13 +6,13 @@
 
 **One-click RTMP live streaming straight from Xbox Game Bar (`Win+G`) — no OBS needed. Stream to Twitch, YouTube, Facebook, Kick, Rumble, VetTV, or custom RTMP with auto-probed hardware encoding, Mixer v2 audio, auto-reconnect, and a pinned Live Chat Overlay.**
 
+[![Microsoft Store](https://img.shields.io/badge/Microsoft%20Store-Get%20Free-0078d4?style=flat-square&logo=microsoft&logoColor=white)](https://apps.microsoft.com/detail/9nctp2gldjjc)
 [![Release](https://img.shields.io/github/v/release/VetTV-Studios/VetTV-DirectStream-Widget?style=flat-square&color=00d9ff&label=release)](https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/releases/latest)
-[![CI / Store Package](https://img.shields.io/github/actions/workflow/status/VetTV-Studios/VetTV-DirectStream-Widget/store-package.yml?style=flat-square&label=build%20%26%20tests)](https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/actions/workflows/store-package.yml)
-[![Website](https://img.shields.io/badge/site-vettv--studios.github.io-ff2e9a?style=flat-square)](https://vettv-studios.github.io/VetTV-DirectStream-Widget/)
+[![Website](https://img.shields.io/badge/site-vettvstudios.com%2Fdirect--stream-ff2e9a?style=flat-square)](https://www.vettvstudios.com/direct-stream)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-8b5cf6?style=flat-square)](INSTALL.md)
 [![License](https://img.shields.io/github/license/VetTV-Studios/VetTV-DirectStream-Widget?style=flat-square)](LICENSE)
 
-[**Product Page (vettvstudios.com)**](https://www.vettvstudios.com/direct-stream) · [**Interactive Docs**](https://vettv-studios.github.io/VetTV-DirectStream-Widget/) · [**Release v1.0.0**](https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/releases/latest) · [**Install Guide**](INSTALL.md) · [**Changelog**](CHANGELOG.md) · [**Privacy Policy**](https://vettv-studios.github.io/VetTV-DirectStream-Widget/PRIVACY.html)
+[**Get on Microsoft Store**](https://apps.microsoft.com/detail/9nctp2gldjjc) · [**Product Page (vettvstudios.com)**](https://www.vettvstudios.com/direct-stream) · [**Interactive Docs**](https://vettv-studios.github.io/VetTV-DirectStream-Widget/) · [**Latest Release**](https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/releases/latest) · [**Install Guide**](INSTALL.md) · [**Privacy Policy**](https://vettv-studios.github.io/VetTV-DirectStream-Widget/PRIVACY.html)
 
 </div>
 
@@ -58,7 +58,7 @@
 
 See [**INSTALL.md**](INSTALL.md) for complete setup and troubleshooting instructions.
 
-1. **Microsoft Store (Recommended):** Install **VetTV Direct Stream** (publisher: **Vet GamingTV**). FFmpeg 7.1.1 is bundled inside the package — nothing else to install.
+1. **Microsoft Store (Recommended):** Install [**VetTV DirectStream**](https://apps.microsoft.com/detail/9nctp2gldjjc) (publisher: **Vet GamingTV**) free from the Microsoft Store. FFmpeg 7.1.1 is bundled inside the package — nothing else to install.
 2. **GitHub Release:** Download the verified package and `SHA256SUMS.txt` from [**Releases**](https://github.com/VetTV-Studios/VetTV-DirectStream-Widget/releases/latest).
 3. Press **`Win+G`**, open the Xbox Game Bar widget menu, and pin **Direct Stream** (plus **Direct Stream Chat** if you want floating chat).
 

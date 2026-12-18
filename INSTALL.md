@@ -3,7 +3,7 @@
 Xbox Game Bar widget for direct RTMP streaming (Win+G). No OBS needed.
 
 ## Install from the Microsoft Store (recommended)
-Search the Microsoft Store for **VetTV Direct Stream** (publisher: **Vet GamingTV**) and install it. ffmpeg is bundled in the package — there is nothing else to download, no certificate to trust, and no PATH to edit. Then press **Win+G**, open the widget menu, and pin **Direct Stream** (and **Direct Stream Chat** for chat). Store submission details: [docs/store/SUBMISSION-CHECKLIST.md](docs/store/SUBMISSION-CHECKLIST.md). The GitHub-Release sideload instructions below are legacy, kept for developer testing only.
+Install [**VetTV DirectStream**](https://apps.microsoft.com/detail/9nctp2gldjjc) (publisher: **Vet GamingTV**) free from the Microsoft Store. ffmpeg is bundled in the package — there is nothing else to download, no certificate to trust, and no PATH to edit. Then press **Win+G**, open the widget menu, and pin **Direct Stream** (and **Direct Stream Chat** for chat). Store submission details: [docs/store/SUBMISSION-CHECKLIST.md](docs/store/SUBMISSION-CHECKLIST.md). The GitHub-Release sideload instructions below are legacy, kept for developer testing only.
 
 ## Requirements
 - Windows 10 (build 19041 / 20H1 or newer) or Windows 11, x64
