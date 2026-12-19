@@ -6,6 +6,7 @@ using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
 using Windows.ApplicationModel.AppService;
 using Windows.ApplicationModel.Background;
+using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Navigation;
@@ -34,7 +35,6 @@ namespace DirectStreamWidget
         // Log/Status messages flow host -> widget.
         private AppServiceConnection _hostConnection;
         private AppServiceConnection _widgetConnection;
-        private BackgroundTaskDeferral _appServiceDeferral;
         private bool _hostLaunchAttempted;
         private TaskCompletionSource<bool> _hostRegistration =
             new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -85,6 +85,7 @@ namespace DirectStreamWidget
                             Window.Current.CoreWindow,
                             rootFrame);
                         _mainWidget.SettingsClicked += OnMainWidgetSettingsClicked;
+                        Window.Current.CoreWindow.Closed += OnMainWidgetWindowClosed;
                         rootFrame.Navigate(typeof(Widget1));
                     }
                     else if (widgetArgs.AppExtensionId == "com.vettv.directstream.chat")
@@ -136,11 +137,17 @@ namespace DirectStreamWidget
 
             if (args.TaskInstance.TriggerDetails is AppServiceTriggerDetails appService)
             {
-                _appServiceDeferral = args.TaskInstance.GetDeferral();
-                args.TaskInstance.Canceled += OnAppServiceCanceled;
+                // Every client gets its own task instance, so each needs its own deferral.
+                BackgroundTaskDeferral deferral = args.TaskInstance.GetDeferral();
                 var connection = appService.AppServiceConnection;
                 connection.RequestReceived += OnAppServiceRequestReceived;
-                connection.ServiceClosed += OnAppServiceClosed;
+                connection.ServiceClosed += (_, __) => ForgetConnection(connection);
+                args.TaskInstance.Canceled += (_, __) =>
+                {
+                    ForgetConnection(connection);
+                    connection.Dispose();
+                    deferral.Complete();
+                };
             }
         }
 
@@ -164,7 +171,12 @@ namespace DirectStreamWidget
                     }
                     else if (role == "Widget") _widgetConnection = sender;
                     await args.Request.SendResponseAsync(
-                        new Windows.Foundation.Collections.ValueSet { ["Status"] = "Registered" });
+                        new Windows.Foundation.Collections.ValueSet
+                        {
+                            ["Status"] = "Registered",
+                            // The host exits when this process does.
+                            ["WidgetProcessId"] = Process.GetCurrentProcess().Id
+                        });
                     return;
                 }
 
@@ -231,23 +243,13 @@ namespace DirectStreamWidget
             }
         }
 
-        private void OnAppServiceCanceled(IBackgroundTaskInstance sender, BackgroundTaskCancellationReason reason)
+        /// <summary>
+        /// Drops one relay client. Only that client's state is cleared, so a late
+        /// event from an old connection cannot disconnect its replacement.
+        /// </summary>
+        private void ForgetConnection(AppServiceConnection connection)
         {
-            _appServiceDeferral?.Complete();
-            _appServiceDeferral = null;
-            _hostConnection?.Dispose();
-            _widgetConnection?.Dispose();
-            _hostConnection = null;
-            _widgetConnection = null;
-            _hostLaunchAttempted = false;
-            _hostRegistration.TrySetResult(false);
-            _hostRegistration = new TaskCompletionSource<bool>(
-                TaskCreationOptions.RunContinuationsAsynchronously);
-        }
-
-        private void OnAppServiceClosed(AppServiceConnection sender, AppServiceClosedEventArgs args)
-        {
-            if (sender == _hostConnection)
+            if (connection == _hostConnection)
             {
                 _hostConnection = null;
                 _hostLaunchAttempted = false;
@@ -255,7 +257,42 @@ namespace DirectStreamWidget
                 _hostRegistration = new TaskCompletionSource<bool>(
                     TaskCreationOptions.RunContinuationsAsynchronously);
             }
-            if (sender == _widgetConnection) _widgetConnection = null;
+            if (connection == _widgetConnection) _widgetConnection = null;
+        }
+
+        /// <summary>
+        /// The user closed the Direct Stream widget (hiding Game Bar does not raise
+        /// this). Nobody can press Stop any more, so end the stream and the host.
+        /// </summary>
+        private void OnMainWidgetWindowClosed(object sender, CoreWindowEventArgs e)
+        {
+            _mainWidget = null;
+            AppServiceConnection host = _hostConnection;
+            AppServiceConnection widget = _widgetConnection;
+            if (host != null) ForgetConnection(host);
+            if (widget != null) ForgetConnection(widget);
+
+            // This window's dispatcher is going away, so finish on the thread pool.
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    if (host != null)
+                    {
+                        await host.SendMessageAsync(
+                            new Windows.Foundation.Collections.ValueSet { ["Command"] = "Shutdown" });
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("Sending Shutdown to the streaming host failed: " + ex);
+                }
+                finally
+                {
+                    widget?.Dispose();
+                    host?.Dispose();
+                }
+            });
         }
 
         internal async Task<bool> EnsureHostLaunchedAsync()

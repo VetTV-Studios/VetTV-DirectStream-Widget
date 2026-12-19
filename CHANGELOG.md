@@ -9,6 +9,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Extracted the Node/Stripe storefront starter (`studio-checkout/`) into its own standalone repository at [VetTV-Studios/vettv-studio-checkout](https://github.com/VetTV-Studios/vettv-studio-checkout) (with full git history preserved) to keep this repository focused on the Windows Xbox Game Bar widget and eliminate Node Dependabot alerts here.
 - Removed the legacy unreleased `v1.2.0` git tag so tags and releases align cleanly with `v1.0.0`.
 
+## [1.0.4] - Unreleased
+
+### Fixed
+- **Streaming host left running** - Closing the Direct Stream widget now stops the stream and exits `StreamerHost.exe`, and the host also exits if the widget process ends unexpectedly. Previously it kept running, and a live broadcast could have continued with no way to stop it from the widget. Hiding Game Bar does not stop a stream.
+- **Silent first stream** - Microphones are now found without touching cameras. Previously the first stream after installing triggered a camera permission prompt and went live without audio if it was not answered within 15 seconds.
+- **Microphone permission** - Going live now waits for the Windows microphone prompt. If access is declined, the stream starts without the mic and the log says why, instead of failing with an RTMP error.
+- **Stale Store package version** - `Build-StorePackage.ps1` starts from a clean packaging folder, and `Test-StorePackage.ps1` rejects a package whose version does not match the manifest.
+
 ## [1.0.3] - Unreleased
 
 ### Fixed

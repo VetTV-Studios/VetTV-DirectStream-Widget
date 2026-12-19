@@ -23,6 +23,8 @@ param(
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
+[xml]$source = Get-Content (Join-Path $PSScriptRoot '..\DirectStreamPackage\Package.appxmanifest')
+$expectedVersion = $source.Package.Identity.Version
 $stage = Join-Path ([IO.Path]::GetTempPath()) ("verify-pkg-" + [guid]::NewGuid().ToString("N"))
 
 function Expand-Package([string]$Path, [string]$Name) {
@@ -75,7 +77,10 @@ function Test-Layout([string]$Dir, [string]$Label) {
     if (-not $m.SelectSingleNode("//*[local-name()='Item' and @Name='Microsoft.Build.DesktopBridge.Tasks.dll']")) {
         throw "$Label was not built from DirectStreamPackage.wapproj."
     }
-    Write-Host "$Label layout OK: v$($m.Package.Identity.Version)"
+    if ($m.Package.Identity.Version -ne $expectedVersion) {
+        throw "$Label is v$($m.Package.Identity.Version), but the source manifest is v$expectedVersion (stale build output?)."
+    }
+    Write-Host "$Label layout OK: v$expectedVersion"
 }
 
 try {
@@ -87,12 +92,15 @@ try {
     $uploadDir = Expand-Package $upload.FullName 'upload'
     $bundle = @(Get-ChildItem $uploadDir -Filter *.msixbundle)
     if ($bundle.Count -ne 1) { throw "Expected one .msixbundle in the upload; found $($bundle.Count)." }
-    Test-Layout (Expand-Bundle $bundle[0].FullName 'store') 'Store package'
+    $store = Expand-Bundle $bundle[0].FullName 'store'
+    Test-Layout $store 'Store package'
 
     $test = @(Get-ChildItem $PackageDir -Filter *.msixbundle -Recurse)
     if ($test.Count -ne 1) { throw "Expected one sideload .msixbundle; found $($test.Count)." }
     $sideload = Expand-Bundle $test[0].FullName 'sideload'
     Test-Layout $sideload 'Sideload package'
+    $hostHashes = @($store, $sideload | ForEach-Object { (Get-FileHash (Join-Path $_ 'StreamerHost\StreamerHost.exe')).Hash } | Select-Object -Unique)
+    if ($hostHashes.Count -ne 1) { throw "The Store and sideload packages contain different StreamerHost.exe builds." }
     $native = Join-Path $sideload 'DirectStreamWidget.dll'
     if (-not (Test-Path $native) -or (Test-Managed $native)) {
         throw "The widget was not compiled with .NET Native; it would crash on launch."

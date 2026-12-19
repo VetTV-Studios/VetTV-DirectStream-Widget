@@ -57,6 +57,11 @@ try {
     Write-Host "==> Bundling pinned FFmpeg 7.1.1..."
     & .\scripts\Get-BundledFfmpeg.ps1
 
+    # MSBuild reuses the previous Store manifest, so an old version number can end up in a new upload.
+    foreach ($dir in 'DirectStreamPackage\bin', 'DirectStreamPackage\obj') {
+        if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+    }
+
     Write-Host "==> Restoring solution..."
     & $msbuild.Source XboxGameBarDirectStreamWidget.sln /t:Restore /p:Configuration=Release /p:Platform=x64
     if ($LASTEXITCODE -ne 0) { throw "MSBuild restore failed." }

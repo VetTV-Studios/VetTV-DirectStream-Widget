@@ -9,7 +9,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>StreamerHost</AssemblyName>
     <RootNamespace>StreamerHost</RootNamespace>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <Product>VetTV Direct Stream</Product>
     <Company>VetTV Studios</Company>
     <PublishSingleFile>true</PublishSingleFile>
