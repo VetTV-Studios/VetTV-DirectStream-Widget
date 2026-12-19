@@ -236,23 +236,9 @@ async Task<string> ResolveWorkingEncoderAsync(string ffmpeg, string requested)
     return cachedAutoEncoder;
 }
 
-async Task<List<string>> ListAudioDevicesAsync()
-{
-    try
-    {
-        // Audio drivers can hang, so do not let one block going live forever.
-        return await Task.Run(AudioInputs.List).WaitAsync(TimeSpan.FromSeconds(10));
-    }
-    catch (Exception ex)
-    {
-        await LogAsync("Audio-device discovery failed; continuing without audio: " + ex.Message);
-        return new List<string>();
-    }
-}
-
-// Settles Windows' microphone permission before going live. Left to the real FFmpeg
-// launch, an unanswered or declined prompt looks like a failed RTMP connection.
-async Task<bool> EnsureMicrophoneAccessAsync(string ffmpeg, string mic)
+// Settles Windows' microphone permission before going live, so the stream does not
+// start while the prompt is still open.
+async Task<bool> EnsureMicrophoneAccessAsync()
 {
     var capability = AppCapability.Create("microphone");
     if (capability.CheckAccess() == AppCapabilityAccessStatus.UserPromptRequired)
@@ -260,16 +246,16 @@ async Task<bool> EnsureMicrophoneAccessAsync(string ffmpeg, string mic)
         await LogAsync("Windows is asking for microphone access. Choose Yes to include your mic.");
         try
         {
-            // Opening the device is what makes Windows show the prompt; this returns once it is answered.
-            await Task.Run(() => RunAndCapture(
-                ffmpeg,
-                new[] { "-hide_banner", "-f", "dshow", "-i", "audio=" + mic, "-t", "0.1", "-f", "null", "-" },
-                45000,
-                out _));
+            // Opening the device is what makes Windows show the prompt.
+            await Task.Run(AudioPump.TouchMicrophone).WaitAsync(TimeSpan.FromSeconds(45));
         }
         catch (TimeoutException)
         {
             WriteLocalLog("The microphone prompt was not answered in time.");
+        }
+        catch (Exception ex)
+        {
+            WriteLocalLog("Opening the microphone failed: " + ex.Message);
         }
     }
 
@@ -288,14 +274,13 @@ async Task<bool> LaunchFfmpegOnceAsync(
     string ffmpeg,
     QualityPreset quality,
     string encoder,
-    IReadOnlyList<string> audioDevices,
-    IReadOnlyList<double> audioVolumes,
+    AudioSettings audio,
     string url,
     string key,
     string target,
     bool autoReconnect)
 {
-    var args = FfmpegArgs.Build(quality, encoder, audioDevices, audioVolumes, target);
+    var args = FfmpegArgs.Build(quality, encoder, audio.Any, target);
     await LogAsync("Starting FFmpeg (" + encoder + ", " + quality.Label + "); waiting for RTMP output to open.");
 
     await StopFfmpegAsync(userRequested: false);
@@ -305,6 +290,7 @@ async Task<bool> LaunchFfmpegOnceAsync(
     var psi = new ProcessStartInfo(ffmpeg)
     {
         RedirectStandardError = true,
+        RedirectStandardInput = audio.Any,
         // Never redirect stdout without consuming it, or FFmpeg can deadlock if the pipe fills.
         RedirectStandardOutput = false,
         UseShellExecute = false,
@@ -317,11 +303,17 @@ async Task<bool> LaunchFfmpegOnceAsync(
 
     var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
     bool streamOpened = false;
+    // Starts capturing now, so sound from the first video frame onwards is available.
+    AudioPump pump = audio.Any ? new AudioPump(audio, text => _ = LogAsync(text)) : null;
 
     process.ErrorDataReceived += async (_, e) =>
     {
         if (!string.IsNullOrWhiteSpace(e.Data))
         {
+            if (pump != null && StreamHelpers.TryParseCaptureStart(e.Data, out DateTime firstFrameUtc))
+            {
+                pump.AlignToVideo(firstFrameUtc);
+            }
             string diagnostic = StreamHelpers.RedactSecrets(e.Data, target, url, key);
             if (diagnostic.Contains("Output #0, flv,", StringComparison.OrdinalIgnoreCase))
             {
@@ -337,6 +329,7 @@ async Task<bool> LaunchFfmpegOnceAsync(
 
     process.Exited += (_, _) =>
     {
+        pump?.Dispose();
         int code = -1;
         try
         {
@@ -354,7 +347,7 @@ async Task<bool> LaunchFfmpegOnceAsync(
         bool shouldReconnect = autoReconnect && streamOpened && !stopRequested;
         if (shouldReconnect)
         {
-            _ = RunReconnectLoopAsync(ffmpeg, quality, encoder, audioDevices, audioVolumes, url, key, target);
+            _ = RunReconnectLoopAsync(ffmpeg, quality, encoder, audio, url, key, target);
         }
         else if (!stopRequested)
         {
@@ -376,9 +369,11 @@ async Task<bool> LaunchFfmpegOnceAsync(
         ffmpegExited = processExited;
         WriteLocalLog("ffmpeg process started with PID " + process.Id + ".");
         process.BeginErrorReadLine();
+        pump?.Start(process.StandardInput.BaseStream);
     }
     catch
     {
+        pump?.Dispose();
         if (processStarted)
         {
             try
@@ -425,8 +420,7 @@ async Task RunReconnectLoopAsync(
     string ffmpeg,
     QualityPreset quality,
     string encoder,
-    IReadOnlyList<string> audioDevices,
-    IReadOnlyList<double> audioVolumes,
+    AudioSettings audio,
     string url,
     string key,
     string target)
@@ -474,7 +468,7 @@ async Task RunReconnectLoopAsync(
                     return;
                 }
                 await LaunchFfmpegOnceAsync(
-                    ffmpeg, quality, encoder, audioDevices, audioVolumes,
+                    ffmpeg, quality, encoder, audio,
                     url, key, target, autoReconnect: true);
             }
             finally
@@ -565,47 +559,16 @@ async Task<ValueSet> HandleStartCore(ValueSet message)
     string encoder = await ResolveWorkingEncoderAsync(ffmpeg, requestedEncoder);
     bool autoReconnect = GetBool("AutoReconnect", defaultValue: true);
 
-    var audioDevices = new List<string>();
-    var audioVolumes = new List<double>();
-    double gameVolume = GetVolume("GameVolume");
-    double micVolume = GetVolume("MicVolume");
-    var availableAudio = await ListAudioDevicesAsync();
-    if (GetBool("DesktopAudio") && availableAudio.Contains(
-            FfmpegArgs.DesktopAudioDevice,
-            StringComparer.OrdinalIgnoreCase))
-    {
-        audioDevices.Add(FfmpegArgs.DesktopAudioDevice);
-        audioVolumes.Add(gameVolume);
-    }
-    else if (GetBool("DesktopAudio"))
-    {
-        await LogAsync(
-            "Desktop/game audio is enabled, but FFmpeg cannot see the virtual-audio-capturer device. " +
-            "Streaming without desktop audio; install a compatible virtual audio capture device.");
-    }
-    if (GetBool("MicAudio"))
-    {
-        string mic = availableAudio.FirstOrDefault(d =>
-            !string.Equals(d, FfmpegArgs.DesktopAudioDevice, StringComparison.OrdinalIgnoreCase));
-        if (mic != null)
-        {
-            if (await EnsureMicrophoneAccessAsync(ffmpeg, mic))
-            {
-                audioDevices.Add(mic);
-                audioVolumes.Add(micVolume);
-                await LogAsync("Using microphone input: " + mic);
-            }
-        }
-        else
-        {
-            await LogAsync("Mic requested but no microphone device was found by FFmpeg; streaming without mic.");
-        }
-    }
+    var audio = new AudioSettings(
+        Game: GetBool("DesktopAudio"),
+        GameVolume: GetVolume("GameVolume"),
+        Mic: GetBool("MicAudio") && await EnsureMicrophoneAccessAsync(),
+        MicVolume: GetVolume("MicVolume"));
 
     try
     {
         await LaunchFfmpegOnceAsync(
-            ffmpeg, quality, encoder, audioDevices, audioVolumes,
+            ffmpeg, quality, encoder, audio,
             url, key, target, autoReconnect);
 
         await LogAsync("RTMP output opened; FFmpeg is sending encoded data. The streaming platform must still confirm the broadcast.");
@@ -618,7 +581,7 @@ async Task<ValueSet> HandleStartCore(ValueSet message)
         await LogAsync($"Hardware encoder {encoder} failed ({safe}); falling back to libx264 (CPU).");
         cachedAutoEncoder = "libx264";
         await LaunchFfmpegOnceAsync(
-            ffmpeg, quality, "libx264", audioDevices, audioVolumes,
+            ffmpeg, quality, "libx264", audio,
             url, key, target, autoReconnect);
         await LogAsync("RTMP output opened with libx264 fallback.");
         return new ValueSet { ["Status"] = "Started", ["Encoder"] = "libx264" };

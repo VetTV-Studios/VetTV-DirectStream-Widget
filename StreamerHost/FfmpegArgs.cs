@@ -60,13 +60,11 @@ namespace StreamerHost
     ///  - Per-encoder quality/preset flags (NVENC -preset p4 -tune ll,
     ///    QSV -preset medium, AMF -quality balanced -usage ultralowlatency,
     ///    x264 -preset veryfast -tune zerolatency).
-    ///  - Multi-input DirectShow audio with per-source volume gain + amix.
+    ///  - One mixed PCM audio track on stdin, captured by AudioPump.
     ///  - Real hardware encoder candidate ordering for Auto detection.
     /// </summary>
     public static class FfmpegArgs
     {
-        public const string DesktopAudioDevice = "virtual-audio-capturer";
-
         public static readonly string[] AutoEncoderPriority =
         {
             "h264_nvenc",
@@ -130,45 +128,32 @@ namespace StreamerHost
         }
 
         /// <summary>
-        /// Builds the full FFmpeg argument list with unity audio gains.
+        /// Builds the full FFmpeg argument list. With audio, FFmpeg reads the mixed
+        /// 48 kHz stereo track that AudioPump writes to its stdin.
         /// </summary>
-        public static List<string> Build(
-            QualityPreset quality, string encoder, IReadOnlyList<string> audioDevices, string target)
-        {
-            return Build(quality, encoder, audioDevices, null, target);
-        }
-
-        /// <summary>
-        /// Mixer v2 overload. audioVolumes is parallel to audioDevices
-        /// (linear gain per source, 1.0 = unity, 0.0 = silent); null or a
-        /// missing entry means unity. Each source gets its own volume
-        /// filter before amix, and amix runs with normalize=0 so per-source
-        /// gains reflect the actual mix levels.
-        /// </summary>
-        public static List<string> Build(
-            QualityPreset quality, string encoder, IReadOnlyList<string> audioDevices,
-            IReadOnlyList<double> audioVolumes, string target)
+        public static List<string> Build(QualityPreset quality, string encoder, bool audio, string target)
         {
             var args = new List<string>
             {
                 "-hide_banner",
                 "-loglevel", "verbose",
-                // Video input: Windows desktop capture.
+                // Video input: Windows desktop capture. It must stay input 0, because
+                // AudioPump lines the audio up with the start time FFmpeg prints for it.
                 "-f", "gdigrab",
                 "-framerate", quality.Fps.ToString(CultureInfo.InvariantCulture),
                 "-i", "desktop",
             };
-
-            List<string> validAudio = audioDevices?
-                .Where(d => !string.IsNullOrWhiteSpace(d))
-                .ToList() ?? new List<string>();
-
-            foreach (string device in validAudio)
+            if (audio)
             {
-                args.Add("-f");
-                args.Add("dshow");
-                args.Add("-i");
-                args.Add("audio=" + device);
+                args.AddRange(new[]
+                {
+                    // The format is known, so skip the seconds FFmpeg would spend analysing it.
+                    "-probesize", "32", "-analyzeduration", "0",
+                    "-f", "s16le",
+                    "-ar", AudioTimeline.SampleRate.ToString(CultureInfo.InvariantCulture),
+                    "-ac", AudioTimeline.Channels.ToString(CultureInfo.InvariantCulture),
+                    "-i", "pipe:0",
+                });
             }
 
             // Aspect-ratio-preserving scale + letterbox pad guarantees exact
@@ -192,30 +177,12 @@ namespace StreamerHost
             args.Add("-g");
             args.Add((quality.Fps * 2).ToString(CultureInfo.InvariantCulture)); // 2-second keyframe interval
 
-            int audioCount = validAudio.Count;
-            if (audioCount == 1)
+            if (audio)
             {
                 args.Add("-map"); args.Add("0:v:0");
-                args.Add("-filter_complex");
-                args.Add($"[1:a:0]volume={FormatVolume(VolumeFor(audioVolumes, 0))}[aout]");
-                args.Add("-map"); args.Add("[aout]");
+                args.Add("-map"); args.Add("1:a:0");
                 args.Add("-c:a"); args.Add("aac");
                 args.Add("-b:a"); args.Add("160k");
-                args.Add("-ar"); args.Add("44100");
-            }
-            else if (audioCount >= 2)
-            {
-                // Mix every audio input (game + mic) into one AAC track.
-                var graph = string.Concat(Enumerable.Range(1, audioCount)
-                    .Select(i => $"[{i}:a:0]volume={FormatVolume(VolumeFor(audioVolumes, i - 1))}[a{i}];"));
-                var mixed = string.Concat(Enumerable.Range(1, audioCount).Select(i => $"[a{i}]"));
-                args.Add("-filter_complex");
-                args.Add($"{graph}{mixed}amix=inputs={audioCount}:duration=longest:normalize=0[aout]");
-                args.Add("-map"); args.Add("0:v:0");
-                args.Add("-map"); args.Add("[aout]");
-                args.Add("-c:a"); args.Add("aac");
-                args.Add("-b:a"); args.Add("160k");
-                args.Add("-ar"); args.Add("44100");
             }
             else
             {
@@ -228,22 +195,6 @@ namespace StreamerHost
             args.Add("no_duration_filesize");
             args.Add(target);
             return args;
-        }
-
-        private static double VolumeFor(IReadOnlyList<double> volumes, int index)
-        {
-            if (volumes == null || index < 0 || index >= volumes.Count)
-            {
-                return 1.0;
-            }
-            double value = volumes[index];
-            if (double.IsNaN(value) || value < 0.0) return 0.0;
-            return value > 2.0 ? 2.0 : value;
-        }
-
-        private static string FormatVolume(double volume)
-        {
-            return volume.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
         private static string DoubleBitrate(string bitrate)

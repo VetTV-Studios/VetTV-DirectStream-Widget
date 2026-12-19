@@ -87,6 +87,23 @@ namespace StreamerHost
             return sanitized;
         }
 
+        /// <summary>
+        /// Reads the wall-clock time of the first desktop frame from FFmpeg's
+        /// "Duration: N/A, start: 1766179638.123456, bitrate: ..." line.
+        /// </summary>
+        public static bool TryParseCaptureStart(string text, out DateTime startUtc)
+        {
+            startUtc = default;
+            Match match = Regex.Match(text ?? string.Empty, @"^\s*Duration: .*\bstart: (\d{9,11}\.\d+)");
+            if (!match.Success)
+            {
+                return false;
+            }
+            double seconds = double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            startUtc = DateTime.UnixEpoch.AddSeconds(seconds);
+            return true;
+        }
+
         public static bool IsUsefulDiagnostic(string text)
         {
             if (string.IsNullOrWhiteSpace(text))

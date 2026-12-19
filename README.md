@@ -24,7 +24,7 @@
 - **Real Hardware Encoder Auto-Probing** — `Auto` mode runs a fast 1-frame hardware capability probe in priority order (**NVIDIA NVENC → Intel Quick Sync (QSV) → AMD AMF → libx264 CPU**), with automatic fallback to `libx264` if hardware initialization fails.
 - **Six Built-In Platforms + Custom RTMP** — Presets for **Twitch**, **YouTube**, **Facebook**, **Kick**, **Rumble**, and **VetTV**, plus custom `rtmp://` / `rtmps://` URLs with `{stream_key}` / `{key}` placeholder support and isolated per-platform URL memory.
 - **Ultrawide & 16:10 Safe Output** — Presets for `720p`, `1080p`, and `1440p` at `30` or `60 fps` with aspect-ratio-preserving scaling + black letterboxing and platform-required 2-second keyframes.
-- **Mixer v2 Audio Blending** — Mixes desktop/game audio and your microphone into a single 160 kbps AAC track with per-source volume sliders (`amix normalize=0`), automatic DirectShow microphone discovery, and mic mute toggle.
+- **Mixer v2 Audio Blending** — Mixes desktop/game audio and your microphone into a single 160 kbps AAC track with per-source volume sliders and a mic mute toggle. Game sound is captured directly from Windows (WASAPI loopback), with no virtual audio driver to install.
 - **Auto-Reconnect Backoff** — Automatically recovers dropped streams (`2s → 5s → 10s → 20s → 30s`, up to 5 attempts) when enabled in Settings, updating Game Bar status live and cancelling cleanly on Stop.
 - **Pinned Live Chat Overlay** — A separately pinnable **Direct Stream Chat** widget follows your selected platform automatically, parses bare channel names or full Twitch/Kick/YouTube URLs, includes one-click Reload, and offers an external browser fallback.
 - **Private & Clean by Design** — Stream keys are stored in **Windows Credential Vault** (never plaintext), secrets are redacted from all diagnostics, FFmpeg child processes are bound to a Win32 Job Object for guaranteed cleanup, and there are zero accounts, ads, or telemetry.
@@ -70,7 +70,7 @@ See [**INSTALL.md**](INSTALL.md) for complete setup and troubleshooting instruct
 ┌──────────────────────────────┐        AppService IPC        ┌───────────────────────────────┐
 │  DirectStreamWidget (UWP)    │ ◄──── DirectStreamService ──►│  StreamerHost (.NET 8, x64)   │
 │  • Widget1 + Settings + Chat │   Start/Stop/Ping + Logs     │  • 1-frame GPU encoder probe  │
-│  • Windows PasswordVault     │                              │  • DirectShow mic discovery   │
+│  • Windows PasswordVault     │                              │  • WASAPI game + mic mixer    │
 │  • LocalSettings persistence │                              │  • Win32 Job Object cleanup   │
 └──────────────────────────────┘                              │  • Exponential auto-reconnect │
                                                               └──────────────┬────────────────┘
@@ -78,7 +78,7 @@ See [**INSTALL.md**](INSTALL.md) for complete setup and troubleshooting instruct
                                                                              ▼
                                                               ┌───────────────────────────────┐
                                                               │  Bundled FFmpeg 7.1.1 (GPLv3) │
-                                                              │  gdigrab + dshow amix → FLV   │
+                                                              │  gdigrab + mixed PCM → FLV    │
                                                               │  ──▶ RTMP / RTMPS Ingest      │
                                                               └───────────────────────────────┘
 ```
@@ -112,7 +112,6 @@ For Microsoft Store submission packaging, see [docs/store/SUBMISSION-CHECKLIST.m
 - Live mid-stream volume slider updates (currently applied when the stream starts)
 - Selectable microphone device picker & live peak-meter preview
 - Native Windows Graphics Capture (WGC) option alongside `gdigrab` for HDR & exclusive-fullscreen games
-- Optional WASAPI loopback audio capture (eliminating the `virtual-audio-capturer` dependency for game audio)
 
 ---
 

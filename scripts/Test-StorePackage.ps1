@@ -52,7 +52,8 @@ function Test-Layout([string]$Dir, [string]$Label) {
     foreach ($f in 'DirectStreamWidget.exe', 'Microsoft.Gaming.XboxGameBar.dll',
                    'Microsoft.Gaming.XboxGameBar.winmd', 'GameBar\placeholder.txt',
                    'StreamerHost\StreamerHost.exe', 'StreamerHost\ffmpeg.exe',
-                   'StreamerHost\LICENSE-ffmpeg.txt') {
+                   'StreamerHost\LICENSE-ffmpeg.txt',
+                   'StreamerHost\THIRD-PARTY-NOTICES.md') {
         if (-not (Test-Path (Join-Path $Dir $f))) { throw "$Label is missing $f." }
     }
     $ffmpeg = Get-Item (Join-Path $Dir 'StreamerHost\ffmpeg.exe')

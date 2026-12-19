@@ -28,7 +28,7 @@ interval platforms require.
 
 **Game + microphone audio.** Desktop/game audio and your microphone
 are mixed into a single AAC track, with per-source volume sliders so
-you can balance game sound against your voice. Your stream key is kept in the
+you can balance game sound against your voice. No extra audio driver needed. Your stream key is kept in the
 Windows Credential Manager, never in plaintext, and diagnostic logs
 redact keys automatically.
 
@@ -42,7 +42,6 @@ servers: your video, audio and stream key travel directly from your PC
 to the platform you chose. See the privacy policy for details.
 
 Requirements: Windows 10 (19041+) or Windows 11, 64-bit, Xbox Game Bar.
-A virtual-audio-capturer device is needed for desktop audio capture.
 
 ## Features (bullet list for the listing form)
 - One-click RTMP streaming from Xbox Game Bar (Win+G)
