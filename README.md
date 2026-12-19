@@ -100,10 +100,7 @@ See [**INSTALL.md**](INSTALL.md) for complete setup and troubleshooting instruct
 # 2. Run automated unit tests
 dotnet test StreamerHost.Tests\StreamerHost.Tests.csproj -c Release
 
-# 3. Publish self-contained StreamerHost (win-x64)
-dotnet publish StreamerHost\StreamerHost.csproj -c Release -r win-x64 --self-contained true
-
-# 4. Open XboxGameBarDirectStreamWidget.sln, build Release | x64, Deploy DirectStreamWidget, then press Win+G
+# 3. Open XboxGameBarDirectStreamWidget.sln, build Release | x64, Deploy DirectStreamPackage, then press Win+G
 ```
 
 For Microsoft Store submission packaging, see [docs/store/SUBMISSION-CHECKLIST.md](docs/store/SUBMISSION-CHECKLIST.md) — you can build via **Azure Pipelines** (`azure-pipelines.yml`), **GitHub Actions** (`.github/workflows/store-package.yml`), or locally in one command with `.\scripts\Build-StorePackage.ps1`.
