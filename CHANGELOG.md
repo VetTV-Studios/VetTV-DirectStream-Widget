@@ -9,6 +9,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Extracted the Node/Stripe storefront starter (`studio-checkout/`) into its own standalone repository at [VetTV-Studios/vettv-studio-checkout](https://github.com/VetTV-Studios/vettv-studio-checkout) (with full git history preserved) to keep this repository focused on the Windows Xbox Game Bar widget and eliminate Node Dependabot alerts here.
 - Removed the legacy unreleased `v1.2.0` git tag so tags and releases align cleanly with `v1.0.0`.
 
+## [1.0.3] - Unreleased
+
+### Fixed
+- **Store build crashed on launch** - The Microsoft Store install of 1.0.2 shipped the widget as uncompiled IL, so it crashed (`0xe06d7363`) as soon as Game Bar opened it. The Store only runs its .NET Native compile on mixed UWP + desktop .NET packages made by a Windows Application Packaging Project, so packaging moved to the new `DirectStreamPackage.wapproj`.
+- **Console window on launch** - Opening the widget no longer pops up a `StreamerHost.exe` terminal window; closing it would have ended the host.
+
+### Changed
+- `Package.appxmanifest`, `Assets` and `GameBar` moved to `DirectStreamPackage`; `DirectStreamWidget` keeps a build-only stub manifest.
+- Local and CI builds share `scripts\Test-StorePackage.ps1`, which also checks that the widget is .NET Native compiled.
+
 ## [1.0.0] - 2026-12-16
 
 First official public release of **VetTV Direct Stream Widget** for Xbox Game Bar (`Win+G`).
