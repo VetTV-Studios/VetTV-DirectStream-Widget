@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using StreamerHost;
 using Windows.ApplicationModel.AppService;
 using Windows.Foundation.Collections;
+using Windows.Security.Authorization.AppCapabilityAccess;
 
 // StreamerHost - full-trust companion process for the Direct Stream widget.
 //
@@ -148,6 +149,9 @@ string RunAndCapture(string exe, IEnumerable<string> arguments, int timeoutMs, o
     {
         throw new InvalidOperationException("Could not start ffmpeg to inspect its capabilities.");
     }
+    // A probe can hang in a GPU driver; never let it outlive this process.
+    using var probeJob = new ChildProcessJob();
+    probeJob.Assign(proc);
 
     Task<string> stdout = proc.StandardOutput.ReadToEndAsync();
     Task<string> stderr = proc.StandardError.ReadToEndAsync();
@@ -232,36 +236,52 @@ async Task<string> ResolveWorkingEncoderAsync(string ffmpeg, string requested)
     return cachedAutoEncoder;
 }
 
-async Task<List<string>> ListAudioDevicesAsync(string ffmpeg)
+async Task<List<string>> ListAudioDevicesAsync()
 {
-    string output;
     try
     {
-        output = RunAndCapture(
-            ffmpeg,
-            new[] { "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy" },
-            15000,
-            out _);
+        // Audio drivers can hang, so do not let one block going live forever.
+        return await Task.Run(AudioInputs.List).WaitAsync(TimeSpan.FromSeconds(10));
     }
     catch (Exception ex)
     {
         await LogAsync("Audio-device discovery failed; continuing without audio: " + ex.Message);
         return new List<string>();
     }
+}
 
-    var devices = new List<string>();
-    foreach (string line in output.Split('\n'))
+// Settles Windows' microphone permission before going live. Left to the real FFmpeg
+// launch, an unanswered or declined prompt looks like a failed RTMP connection.
+async Task<bool> EnsureMicrophoneAccessAsync(string ffmpeg, string mic)
+{
+    var capability = AppCapability.Create("microphone");
+    if (capability.CheckAccess() == AppCapabilityAccessStatus.UserPromptRequired)
     {
-        var match = Regex.Match(
-            line,
-            "\"(?<name>[^\"]+)\"\\s*\\(audio\\)",
-            RegexOptions.IgnoreCase);
-        if (match.Success)
+        await LogAsync("Windows is asking for microphone access. Choose Yes to include your mic.");
+        try
         {
-            devices.Add(match.Groups["name"].Value);
+            // Opening the device is what makes Windows show the prompt; this returns once it is answered.
+            await Task.Run(() => RunAndCapture(
+                ffmpeg,
+                new[] { "-hide_banner", "-f", "dshow", "-i", "audio=" + mic, "-t", "0.1", "-f", "null", "-" },
+                45000,
+                out _));
+        }
+        catch (TimeoutException)
+        {
+            WriteLocalLog("The microphone prompt was not answered in time.");
         }
     }
-    return devices;
+
+    AppCapabilityAccessStatus access = capability.CheckAccess();
+    if (access == AppCapabilityAccessStatus.Allowed)
+    {
+        return true;
+    }
+    await LogAsync(
+        "Streaming without your microphone: Windows access is off (" + access + "). " +
+        "Turn it on in Windows Settings > Privacy & security > Microphone, then restart the stream.");
+    return false;
 }
 
 async Task<bool> LaunchFfmpegOnceAsync(
@@ -549,7 +569,7 @@ async Task<ValueSet> HandleStartCore(ValueSet message)
     var audioVolumes = new List<double>();
     double gameVolume = GetVolume("GameVolume");
     double micVolume = GetVolume("MicVolume");
-    var availableAudio = await ListAudioDevicesAsync(ffmpeg);
+    var availableAudio = await ListAudioDevicesAsync();
     if (GetBool("DesktopAudio") && availableAudio.Contains(
             FfmpegArgs.DesktopAudioDevice,
             StringComparer.OrdinalIgnoreCase))
@@ -569,9 +589,12 @@ async Task<ValueSet> HandleStartCore(ValueSet message)
             !string.Equals(d, FfmpegArgs.DesktopAudioDevice, StringComparison.OrdinalIgnoreCase));
         if (mic != null)
         {
-            audioDevices.Add(mic);
-            audioVolumes.Add(micVolume);
-            await LogAsync("Using microphone input: " + mic);
+            if (await EnsureMicrophoneAccessAsync(ffmpeg, mic))
+            {
+                audioDevices.Add(mic);
+                audioVolumes.Add(micVolume);
+                await LogAsync("Using microphone input: " + mic);
+            }
         }
         else
         {
@@ -637,6 +660,18 @@ serviceConnection.RequestReceived += async (sender, args) =>
                 sessionLock.Release();
             }
         }
+        else if (command == "Shutdown")
+        {
+            WriteLocalLog("The widget was closed; shutting down.");
+            try
+            {
+                await args.Request.SendResponseAsync(new ValueSet { ["Status"] = "OK" });
+            }
+            finally
+            {
+                appServiceExit.Set();
+            }
+        }
         else if (command == "Ping")
         {
             await args.Request.SendResponseAsync(new ValueSet { ["Status"] = "OK" });
@@ -647,6 +682,26 @@ serviceConnection.RequestReceived += async (sender, args) =>
         deferral.Complete();
     }
 };
+
+async Task ExitWithWidgetAsync(int widgetProcessId)
+{
+    try
+    {
+        using Process widget = Process.GetProcessById(widgetProcessId);
+        await widget.WaitForExitAsync();
+        WriteLocalLog("The widget process ended.");
+    }
+    catch (ArgumentException)
+    {
+        WriteLocalLog("The widget process had already ended.");
+    }
+    catch (Exception ex)
+    {
+        WriteLocalLog("Watching the widget process failed: " + ex.Message);
+        return;
+    }
+    appServiceExit.Set();
+}
 
 serviceConnection.ServiceClosed += (_, _) => appServiceExit.Set();
 
@@ -667,8 +722,20 @@ var registration = await serviceConnection.SendMessageAsync(new ValueSet
 });
 WriteLocalLog("Host registration response: " + registration.Status + ".");
 
+// Windows does not reliably raise ServiceClosed when the widget process dies, which
+// left this process (and any live stream) running with no way to stop it.
+if (registration.Message != null &&
+    registration.Message.TryGetValue("WidgetProcessId", out object widgetPid) && widgetPid is int pid)
+{
+    _ = ExitWithWidgetAsync(pid);
+}
+else
+{
+    WriteLocalLog("The widget did not report its process ID; relying on ServiceClosed to exit.");
+}
+
 appServiceExit.Wait();
-WriteLocalLog("Widget app service closed; stopping StreamerHost.");
+WriteLocalLog("Stopping StreamerHost.");
 try
 {
     await StopFfmpegAsync(userRequested: true);

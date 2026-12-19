@@ -5,6 +5,7 @@ obj/
 *.suo
 packages/
 AppPackages/
+BundleArtifacts/
 ffmpeg.exe
 *.log
 local.settings.json

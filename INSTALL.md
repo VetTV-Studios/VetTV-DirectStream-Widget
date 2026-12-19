@@ -24,7 +24,7 @@ If starting a stream fails, the widget shows the reason in the **LOG** panel bel
 
 The full-trust streaming host also writes startup and FFmpeg diagnostics to `StreamerHost.log` in the app's LocalState folder. Find it with `(Get-AppxPackage *VetTVDirectStream*).InstallLocation` or under `%LOCALAPPDATA%\Packages\<PackageFamilyName>\LocalState\` (run `Get-AppxPackage *VetTVDirectStream* | Select-Object PackageFamilyName` for the exact name; it changed with the Store identity).
 
-Microphone devices are discovered from FFmpeg's DirectShow device list. Desktop/game audio requires the DirectShow `virtual-audio-capturer` device; if it is not installed, the log reports that desktop audio is unavailable rather than silently claiming it is captured. If the streaming host disconnects, Stop attempts to relaunch it and reconnect before reporting failure.
+Microphones are discovered from the DirectShow audio device list. Windows asks for microphone access the first time you stream with the mic on; if you decline, the stream starts without it. Desktop/game audio requires the DirectShow `virtual-audio-capturer` device; if it is not installed, the log reports that desktop audio is unavailable rather than silently claiming it is captured. If the streaming host disconnects, Stop attempts to relaunch it and reconnect before reporting failure.
 
 Notes:
 - Sideloading is enabled by default on supported Windows builds; you do **not** need Developer Mode just to install. Developer Mode is only needed for Visual Studio deployment while developing.
@@ -42,9 +42,9 @@ Settings > Apps > Direct Stream > Uninstall. Game Bar forgets the widget automat
 
 ## For developers (build it yourself)
 1. Visual Studio with the **Universal Windows Platform development** workload, Windows SDK 10.0.26100, and the .NET 8 SDK.
-2. Add the six PNGs listed in `DirectStreamWidget\Assets\ASSETS-REQUIRED.md`.
+2. Add the six PNGs listed in `DirectStreamPackage\Assets\ASSETS-REQUIRED.md`.
 3. Run `scripts\Get-BundledFfmpeg.ps1` once — it downloads and SHA256-verifies the pinned ffmpeg bundled next to StreamerHost.exe. No signing cert is needed for Store builds (Partner Center signs the package); for local testing use Visual Studio Deploy.
-4. Run `dotnet test StreamerHost.Tests\StreamerHost.Tests.csproj -c Release` and `dotnet publish StreamerHost\StreamerHost.csproj -c Release -r win-x64 --self-contained true`, then open `XboxGameBarDirectStreamWidget.sln` and build Release | x64. StreamerHost and bundled ffmpeg ship in the widget package. For the Store upload package, run the **Build, Test & Store Package** GitHub Actions workflow (see `docs/store/`).
+4. Run `dotnet test StreamerHost.Tests\StreamerHost.Tests.csproj -c Release`, then open `XboxGameBarDirectStreamWidget.sln`, set **DirectStreamPackage** as the startup project and build Release | x64. It builds and bundles StreamerHost itself. StreamerHost and bundled ffmpeg ship in the widget package. For the Store upload package, run the **Build, Test & Store Package** GitHub Actions workflow (see `docs/store/`).
 5. Deploy the package, then press Win+G. (Setting the widget as the VS startup project and pressing F5 only runs it as a loose app outside Game Bar - that was the scaffold's wrong instruction.)
 
 To publish through GitHub Actions, configure the repository secrets `SIGNING_CERT_PFX_BASE64` (the base64-encoded PFX) and `SIGNING_CERT_PASSWORD`. The release workflow stops if either secret is missing so it cannot publish an unsigned MSIX. Never commit the PFX or its password.

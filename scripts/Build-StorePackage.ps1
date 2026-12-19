@@ -5,9 +5,9 @@
 .DESCRIPTION
   Runs StreamerHost.Tests, verifies the Partner Center Store identity in
   Package.appxmanifest, downloads and SHA256-verifies pinned FFmpeg 7.1.1,
-  publishes self-contained StreamerHost (win-x64), builds the unsigned
-  .msixupload Store bundle via MSBuild, verifies bundled ffmpeg.exe inside the
-  package, and writes SHA256SUMS.txt to .\artifacts\release\.
+  builds the unsigned .msixupload Store bundle from DirectStreamPackage.wapproj
+  (UWP widget + self-contained StreamerHost), verifies it with
+  Test-StorePackage.ps1, and writes SHA256SUMS.txt to .\artifacts\release\.
 
   Requires Visual Studio 2022 (with UWP workload + Windows SDK 10.0.26100) and
   the .NET 8 SDK.
@@ -31,7 +31,7 @@ try {
     if (-not $msbuild) {
         $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
         if (Test-Path $vswhere) {
-            $msbuildPath = & $vswhere -latest -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+            $msbuildPath = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
             if ($msbuildPath) { $msbuild = Get-Command $msbuildPath }
         }
     }
@@ -44,7 +44,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Unit tests failed." }
 
     Write-Host "==> Verifying Store identity..."
-    [xml]$m = Get-Content DirectStreamWidget\Package.appxmanifest
+    [xml]$m = Get-Content DirectStreamPackage\Package.appxmanifest
     $id = $m.Package.Identity
     if ($id.Name -ne '65128fromeister2009.VetTVDirectStream' -or
         $id.Publisher -ne 'CN=FDC0BAA2-3C8B-4D81-BC95-81C9D1954673' -or
@@ -57,19 +57,22 @@ try {
     Write-Host "==> Bundling pinned FFmpeg 7.1.1..."
     & .\scripts\Get-BundledFfmpeg.ps1
 
+    # MSBuild reuses the previous Store manifest, so an old version number can end up in a new upload.
+    foreach ($dir in 'DirectStreamPackage\bin', 'DirectStreamPackage\obj') {
+        if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+    }
+
     Write-Host "==> Restoring solution..."
     & $msbuild.Source XboxGameBarDirectStreamWidget.sln /t:Restore /p:Configuration=Release /p:Platform=x64
     if ($LASTEXITCODE -ne 0) { throw "MSBuild restore failed." }
 
-    Write-Host "==> Publishing StreamerHost (win-x64, self-contained)..."
-    dotnet publish StreamerHost\StreamerHost.csproj -c Release -r win-x64 --self-contained true
-    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed." }
-
     $artifactsDir = Join-Path $repoRoot "artifacts\msix\"
+    # Start clean: a previous version's package would fail verification.
+    if (Test-Path $artifactsDir) { Remove-Item $artifactsDir -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $artifactsDir | Out-Null
 
     Write-Host "==> Building unsigned Store .msixupload..."
-    & $msbuild.Source DirectStreamWidget\DirectStreamWidget.csproj `
+    & $msbuild.Source DirectStreamPackage\DirectStreamPackage.wapproj `
         /p:Configuration=Release /p:Platform=x64 `
         /p:AppxPackageDir="$artifactsDir" `
         /p:GenerateAppxPackageOnBuild=true `
@@ -79,20 +82,12 @@ try {
         /p:AppxPackageSigningEnabled=false
     if ($LASTEXITCODE -ne 0) { throw "MSBuild package build failed." }
 
-    $uploads = @(Get-ChildItem -Path $artifactsDir -Filter *.msixupload -Recurse)
-    if ($uploads.Count -ne 1) {
-        throw "Expected 1 .msixupload; found $($uploads.Count)."
-    }
-    $uploadFile = $uploads[0]
+    Write-Host "==> Verifying package..."
     $releaseDir = Join-Path $repoRoot "artifacts\release"
-    New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
-    $destUpload = Join-Path $releaseDir $uploadFile.Name
-    Copy-Item $uploadFile.FullName $destUpload -Force
-    $hash = (Get-FileHash -Path $destUpload -Algorithm SHA256).Hash.ToLowerInvariant()
-    "$hash  $($uploadFile.Name)" | Set-Content -Path (Join-Path $releaseDir "SHA256SUMS.txt") -Encoding ascii
-
-    Write-Host "==> Ready: $destUpload ($([math]::Round($uploadFile.Length / 1MB, 1)) MB)"
-    Get-Content (Join-Path $releaseDir "SHA256SUMS.txt")
+    & .\scripts\Test-StorePackage.ps1 -PackageDir $artifactsDir -ReleaseDir $releaseDir
+    $uploadName = (Get-ChildItem $artifactsDir -Filter *.msixupload -Recurse).Name
+    $destUpload = Join-Path $releaseDir $uploadName
+    Write-Host "==> Ready: $destUpload"
 
     if (-not [string]::IsNullOrWhiteSpace($UploadToRelease)) {
         Write-Host "==> Uploading to GitHub Release $UploadToRelease..."

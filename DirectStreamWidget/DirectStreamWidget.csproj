@@ -109,18 +109,10 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Build-only stub; the shipped manifest is in DirectStreamPackage. -->
     <AppxManifest Include="Package.appxmanifest">
       <SubType>Designer</SubType>
     </AppxManifest>
-  </ItemGroup>
-  <ItemGroup>
-    <Content Include="Assets\SmallLogo.png" />
-    <Content Include="Assets\SplashScreen.png" />
-    <Content Include="Assets\Square150x150Logo.png" />
-    <Content Include="Assets\StoreLogo.png" />
-    <Content Include="Assets\WideTile.png" />
-    <Content Include="Assets\widget_icon.png" />
-    <Content Include="GameBar\placeholder.txt" />
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml">
@@ -152,22 +144,6 @@
     <SDKReference Include="WindowsDesktop, Version=$(TargetPlatformVersion)">
       <Name>Windows Desktop Extensions for the UWP</Name>
     </SDKReference>
-  </ItemGroup>
-  <ItemGroup>
-    <!-- The full-trust streaming host ships inside the same package (see the
-         windows.fullTrustProcess extension in Package.appxmanifest). -->
-    <Content Include="..\StreamerHost\bin\$(Configuration)\net8.0-windows10.0.22621.0\win-x64\publish\StreamerHost.exe">
-      <Link>StreamerHost\StreamerHost.exe</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="..\StreamerHost\ffmpeg\ffmpeg.exe">
-      <Link>StreamerHost\ffmpeg.exe</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="..\StreamerHost\ffmpeg\LICENSE-ffmpeg.txt">
-      <Link>StreamerHost\LICENSE-ffmpeg.txt</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
   </ItemGroup>
   <PropertyGroup Condition=" '$(VisualStudioVersion)' == '' or '$(VisualStudioVersion)' &lt; '14.0' ">
     <VisualStudioVersion>14.0</VisualStudioVersion>

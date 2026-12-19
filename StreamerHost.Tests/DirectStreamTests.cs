@@ -9,6 +9,13 @@ namespace StreamerHost.Tests
     public class DirectStreamTests
     {
         [Fact]
+        public void AudioInputs_ListsOnlyNamedDevices()
+        {
+            // Build servers may have no audio inputs; an empty list is fine, an exception is not.
+            Assert.All(AudioInputs.List(), name => Assert.False(string.IsNullOrWhiteSpace(name)));
+        }
+
+        [Fact]
         public void ResolveEncoder_Auto_PicksFirstAvailableInPriorityOrder()
         {
             Assert.Equal("h264_nvenc", FfmpegArgs.ResolveEncoder("Auto (NVENC/QSV/AMF/x264)", new[] { "h264_nvenc", "libx264" }));

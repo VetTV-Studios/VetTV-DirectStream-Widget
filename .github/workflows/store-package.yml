@@ -1,10 +1,10 @@
 name: Build, Test & Store Package
 
 # Runs automated unit tests, verifies the Partner Center Store manifest
-# identity, bundles pinned SHA256-verified FFmpeg 7.1.1, builds the
-# self-contained StreamerHost and unsigned UWP Store upload package
-# (.msixupload), verifies bundled ffmpeg.exe inside the package, generates
-# SHA256SUMS.txt, and publishes a GitHub Release on v* tags.
+# identity, bundles pinned SHA256-verified FFmpeg 7.1.1, builds the unsigned
+# Store upload package (.msixupload) from DirectStreamPackage.wapproj (UWP
+# widget + StreamerHost), verifies it with scripts\Test-StorePackage.ps1, and
+# publishes a GitHub Release on v* tags.
 
 on:
   push:
@@ -40,7 +40,7 @@ jobs:
       - name: Verify Store identity in manifest
         shell: powershell
         run: |
-          [xml]$m = Get-Content DirectStreamWidget\Package.appxmanifest
+          [xml]$m = Get-Content DirectStreamPackage\Package.appxmanifest
           $id = $m.Package.Identity
           if ($id.Name -ne '65128fromeister2009.VetTVDirectStream') {
             throw "Manifest Identity Name '$($id.Name)' does not match Partner Center."
@@ -63,13 +63,10 @@ jobs:
       - name: Restore solution packages
         run: msbuild XboxGameBarDirectStreamWidget.sln /t:Restore /p:Configuration=Release /p:Platform=x64
 
-      - name: Publish self-contained StreamerHost (x64)
-        run: dotnet publish StreamerHost\StreamerHost.csproj -c Release -r win-x64 --self-contained true
-
       - name: Build unsigned Store upload package (.msixupload)
         shell: powershell
         run: |
-          msbuild DirectStreamWidget\DirectStreamWidget.csproj `
+          msbuild DirectStreamPackage\DirectStreamPackage.wapproj `
             /p:Configuration=Release /p:Platform=x64 `
             /p:AppxPackageDir="$env:GITHUB_WORKSPACE\artifacts\" `
             /p:GenerateAppxPackageOnBuild=true `
@@ -80,44 +77,7 @@ jobs:
 
       - name: Verify upload package & generate SHA256SUMS
         shell: powershell
-        run: |
-          $uploads = @(Get-ChildItem -Path "$env:GITHUB_WORKSPACE\artifacts" -Filter *.msixupload -Recurse)
-          if ($uploads.Count -ne 1) {
-            throw "Expected exactly one .msixupload; found $($uploads.Count)."
-          }
-          $uploadFile = $uploads[0]
-          Write-Host "Upload package: $($uploadFile.FullName) ($([math]::Round($uploadFile.Length / 1MB, 1)) MB)"
-
-          # Unpack .msixupload -> .msixbundle -> .msix and confirm real ffmpeg.exe is bundled.
-          $stage = Join-Path $env:RUNNER_TEMP "verify-pkg"
-          New-Item -ItemType Directory -Force $stage | Out-Null
-          Copy-Item $uploadFile.FullName (Join-Path $stage "upload.zip")
-          Expand-Archive (Join-Path $stage "upload.zip") (Join-Path $stage "upload") -Force
-          $bundle = Get-ChildItem (Join-Path $stage "upload") -Filter *.msixbundle -Recurse | Select-Object -First 1
-          if (-not $bundle) { throw "No .msixbundle inside the .msixupload." }
-          Copy-Item $bundle.FullName (Join-Path $stage "bundle.zip")
-          Expand-Archive (Join-Path $stage "bundle.zip") (Join-Path $stage "bundle") -Force
-          $pkg = Get-ChildItem (Join-Path $stage "bundle") -Filter *.msix -Recurse | Select-Object -First 1
-          if (-not $pkg) { throw "No .msix inside the bundle." }
-          Copy-Item $pkg.FullName (Join-Path $stage "pkg.zip")
-          Expand-Archive (Join-Path $stage "pkg.zip") (Join-Path $stage "pkg") -Force
-          $ffmpeg = Join-Path $stage "pkg\StreamerHost\ffmpeg.exe"
-          if (-not (Test-Path $ffmpeg)) { throw "Bundled StreamerHost\ffmpeg.exe is missing from the package." }
-          $ffmpegSize = (Get-Item $ffmpeg).Length
-          Write-Host "Bundled ffmpeg.exe in package: $([math]::Round($ffmpegSize / 1MB, 1)) MB"
-          if ($ffmpegSize -lt 80MB) { throw "Bundled ffmpeg.exe is truncated or wrong." }
-
-          $leaks = @(Get-ChildItem -Path "$env:GITHUB_WORKSPACE\artifacts" -Include *.pfx,*.cer -Recurse)
-          if ($leaks.Count -ne 0) {
-            throw "Signing material must never ship in the Store artifact."
-          }
-
-          $releaseStage = Join-Path $env:GITHUB_WORKSPACE "release-assets"
-          New-Item -ItemType Directory -Force $releaseStage | Out-Null
-          Copy-Item $uploadFile.FullName (Join-Path $releaseStage $uploadFile.Name)
-          $hash = (Get-FileHash -Path (Join-Path $releaseStage $uploadFile.Name) -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $($uploadFile.Name)" | Set-Content -Path (Join-Path $releaseStage "SHA256SUMS.txt") -Encoding ascii
-          Get-Content (Join-Path $releaseStage "SHA256SUMS.txt")
+        run: .\scripts\Test-StorePackage.ps1 -PackageDir "$env:GITHUB_WORKSPACE\artifacts" -ReleaseDir "$env:GITHUB_WORKSPACE\release-assets"
 
       - name: Upload Store package artifact
         uses: actions/upload-artifact@v4
