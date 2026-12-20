@@ -6,7 +6,7 @@ the Game Bar sandbox, which cannot capture the desktop or encode video.
 A full-trust companion process (`StreamerHost.exe`, declared via
 `windows.fullTrustProcess` in the same package) performs the single
 task the product exists for: running the bundled FFmpeg encoder
-(gdigrab desktop capture + DirectShow audio) and publishing the RTMP
+(gdigrab desktop capture + WASAPI game and microphone audio) and publishing the RTMP
 stream the user explicitly starts. It exposes no UI, installs no
 services, and only communicates with the widget through the package's
 own `DirectStreamService` app service. Streaming stops, and FFmpeg is

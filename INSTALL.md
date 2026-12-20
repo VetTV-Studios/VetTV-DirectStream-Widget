@@ -24,7 +24,7 @@ If starting a stream fails, the widget shows the reason in the **LOG** panel bel
 
 The full-trust streaming host also writes startup and FFmpeg diagnostics to `StreamerHost.log` in the app's LocalState folder. Find it with `(Get-AppxPackage *VetTVDirectStream*).InstallLocation` or under `%LOCALAPPDATA%\Packages\<PackageFamilyName>\LocalState\` (run `Get-AppxPackage *VetTVDirectStream* | Select-Object PackageFamilyName` for the exact name; it changed with the Store identity).
 
-Microphones are discovered from the DirectShow audio device list. Windows asks for microphone access the first time you stream with the mic on; if you decline, the stream starts without it. Desktop/game audio requires the DirectShow `virtual-audio-capturer` device; if it is not installed, the log reports that desktop audio is unavailable rather than silently claiming it is captured. If the streaming host disconnects, Stop attempts to relaunch it and reconnect before reporting failure.
+Desktop/game audio is whatever Windows plays through your default output device, including other apps such as voice chat; no extra driver is needed. The microphone is your Windows default input device. Windows asks for microphone access the first time you stream with the mic on; if you decline, the stream starts without it. If a device is unavailable, the log says so and the stream continues with silence for that source. If the streaming host disconnects, Stop attempts to relaunch it and reconnect before reporting failure.
 
 Notes:
 - Sideloading is enabled by default on supported Windows builds; you do **not** need Developer Mode just to install. Developer Mode is only needed for Visual Studio deployment while developing.

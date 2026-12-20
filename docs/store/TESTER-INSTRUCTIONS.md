@@ -20,9 +20,8 @@ install, the app appears only inside Xbox Game Bar. This is by design
    public Twitch/Kick channel name (for example a high-traffic public
    channel), and press **LOAD CHAT**.
 5. Microphone permission is requested only if mic audio is enabled.
-   Desktop-audio capture reports a clear log message if the test
-   machine lacks a virtual-audio-capturer device; video streaming is
-   unaffected.
+   Desktop audio is captured from the default output device; if the
+   test machine has none, the log says so and video is unaffected.
 
 ## Declarations
 - No sign-in is required or offered by the app itself. Embedded chat

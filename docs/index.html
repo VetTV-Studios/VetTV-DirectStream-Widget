@@ -229,7 +229,7 @@
         <article class="card">
           <div class="card-icon pink">🎛️</div>
           <h3>Mixer v2 Audio Blending</h3>
-          <p>Mixes desktop/game audio and your microphone into a single 160 kbps AAC track with per-source volume sliders, <code>normalize=0</code> true gain control, and automatic DirectShow mic discovery.</p>
+          <p>Mixes desktop/game audio and your microphone into a single 160 kbps AAC track with per-source volume sliders. Game sound comes straight from Windows, with no virtual audio driver to install.</p>
         </article>
         <article class="card">
           <div class="card-icon">💬</div>
@@ -397,12 +397,12 @@
           <div class="pipe-node">
             <div class="pipe-step">04 · Bundled Encoder</div>
             <strong>FFmpeg 7.1.1 (SHA256)</strong>
-            <span>Captures via gdigrab + DirectShow, mixes game &amp; mic audio to 160k AAC, encodes H.264, and publishes FLV/RTMP(S).</span>
+            <span>Captures the screen via gdigrab, takes the mixed game &amp; mic audio from StreamerHost as 160k AAC, encodes H.264, and publishes FLV/RTMP(S).</span>
           </div>
         </div>
         <div class="code-block">
           <pre>gdigrab (desktop) → scale (aspect-safe) + pad + fps + yuv420p → [NVENC | QSV | AMF | libx264] (2s GOP)
-dshow (virtual-audio-capturer [vol] + mic [vol]) → amix (normalize=0) → AAC 160k 44.1kHz ──▶ FLV / RTMP(S)</pre>
+WASAPI (game loopback [vol] + mic [vol]) → StreamerHost mixer → AAC 160k 48kHz ──▶ FLV / RTMP(S)</pre>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DirectStreamWidget;
 using StreamerHost;
 using Xunit;
@@ -8,11 +9,80 @@ namespace StreamerHost.Tests
 {
     public class DirectStreamTests
     {
-        [Fact]
-        public void AudioInputs_ListsOnlyNamedDevices()
+        private static short[] Tone(int frames, short value) =>
+            Enumerable.Repeat(value, frames * AudioTimeline.Channels).ToArray();
+
+        private static float[] Mix(AudioTimeline timeline, long from, int frames, double gain = 1.0)
         {
-            // Build servers may have no audio inputs; an empty list is fine, an exception is not.
-            Assert.All(AudioInputs.List(), name => Assert.False(string.IsNullOrWhiteSpace(name)));
+            var mix = new float[frames * AudioTimeline.Channels];
+            timeline.MixInto(mix, from, gain);
+            return mix;
+        }
+
+        [Fact]
+        public void AudioTimeline_PlaysBackAtTheRightTimeAndFillsGapsWithSilence()
+        {
+            var timeline = new AudioTimeline();
+            timeline.Write(Tone(480, 1000), endFrame: 10480);
+            timeline.Write(Tone(480, 2000), endFrame: 30480); // Nothing played in between.
+
+            float[] mix = Mix(timeline, from: 9000, frames: 22000);
+            float At(long frame) => mix[(frame - 9000) * AudioTimeline.Channels];
+            Assert.Equal(0, At(9999));
+            Assert.Equal(1000, At(10000));
+            Assert.Equal(1000, At(10479));
+            Assert.Equal(0, At(10480));
+            Assert.Equal(0, At(29999));
+            Assert.Equal(2000, At(30000));
+            Assert.Equal(0, At(30480));
+        }
+
+        [Fact]
+        public void AudioTimeline_JitterDoesNotBreakUpContinuousSound()
+        {
+            var timeline = new AudioTimeline();
+            timeline.Write(Tone(4800, 500), endFrame: 104800);
+            timeline.Write(Tone(4800, 500), endFrame: 109600 + 2400); // Delivered 50 ms late.
+            timeline.Write(Tone(4800, 500), endFrame: 114400 - 1000); // Delivered early.
+
+            Assert.All(Mix(timeline, from: 100000, frames: 14400), sample => Assert.Equal(500, sample));
+        }
+
+        [Fact]
+        public void AudioTimeline_DropsSoundThatWasAlreadySent()
+        {
+            var timeline = new AudioTimeline();
+            Mix(timeline, from: 0, frames: 48000);
+            timeline.Write(Tone(9600, 700), endFrame: 48000 + 100); // Almost entirely in the past.
+
+            Assert.Equal(0, Mix(timeline, from: 48000, frames: 4800)[^1]);
+        }
+
+        [Fact]
+        public void AudioTimeline_AppliesGainAndLimitsPeaks()
+        {
+            var game = new AudioTimeline();
+            var mic = new AudioTimeline();
+            game.Write(Tone(100, 20000), endFrame: 10100);
+            mic.Write(Tone(100, 30000), endFrame: 10100);
+            var mix = new float[200];
+            game.MixInto(mix, 10000, 0.5);
+            Assert.Equal(10000, mix[0]);
+            mic.MixInto(mix, 10000, 1.0);
+
+            var pcm = new short[200];
+            AudioTimeline.ToPcm(mix, pcm);
+            Assert.All(pcm, sample => Assert.Equal(short.MaxValue, sample));
+        }
+
+        [Fact]
+        public void TryParseCaptureStart_ReadsOnlyWallClockTimes()
+        {
+            Assert.True(StreamHelpers.TryParseCaptureStart(
+                "  Duration: N/A, start: 1766179638.500000, bitrate: 3981337 kb/s", out DateTime start));
+            Assert.Equal(new DateTime(2025, 12, 19, 21, 27, 18, 500, DateTimeKind.Utc), start, TimeSpan.FromMilliseconds(1));
+            Assert.False(StreamHelpers.TryParseCaptureStart("  Duration: N/A, start: 0.000000, bitrate: 1536 kb/s", out _));
+            Assert.False(StreamHelpers.TryParseCaptureStart("  Duration: N/A, bitrate: 1536 kb/s", out _));
         }
 
         [Fact]
@@ -39,7 +109,7 @@ namespace StreamerHost.Tests
         public void Build_AmfUsesQualityAndUsageInsteadOfPreset()
         {
             QualityPreset q = QualityPresets.Resolve("1080p60 - 6000k");
-            List<string> args = FfmpegArgs.Build(q, "h264_amf", Array.Empty<string>(), "rtmp://ingest.vettv.com/live/secret");
+            List<string> args = FfmpegArgs.Build(q, "h264_amf", audio: false, "rtmp://ingest.vettv.com/live/secret");
 
             Assert.DoesNotContain("-preset", args);
             int qualityIdx = args.IndexOf("-quality");
@@ -54,7 +124,7 @@ namespace StreamerHost.Tests
         public void Build_PreservesAspectRatioWithLetterboxPadAndTwoSecondGop()
         {
             QualityPreset q = QualityPresets.Resolve("1440p60 - 9000k");
-            List<string> args = FfmpegArgs.Build(q, "h264_nvenc", Array.Empty<string>(), "rtmp://ingest.vettv.com/live/k");
+            List<string> args = FfmpegArgs.Build(q, "h264_nvenc", audio: false, "rtmp://ingest.vettv.com/live/k");
 
             int vfIdx = args.IndexOf("-vf");
             Assert.True(vfIdx >= 0);
@@ -69,19 +139,17 @@ namespace StreamerHost.Tests
         }
 
         [Fact]
-        public void Build_MixesTwoAudioSourcesWithPerSourceVolumeAndNormalizeZero()
+        public void Build_ReadsMixedAudioFromStdinOnlyWhenEnabled()
         {
             QualityPreset q = QualityPresets.Resolve("1080p30 - 4500k");
-            List<string> args = FfmpegArgs.Build(
-                q,
-                "libx264",
-                new[] { FfmpegArgs.DesktopAudioDevice, "USB Mic" },
-                new[] { 0.75, 1.0 },
-                "rtmps://live-api-s.facebook.com:443/rtmp/k");
+            string with = string.Join(' ', FfmpegArgs.Build(q, "libx264", audio: true, "rtmp://example.com/live/k"));
+            Assert.Contains("-i desktop -probesize 32 -analyzeduration 0 -f s16le -ar 48000 -ac 2 -i pipe:0 ", with);
+            Assert.Contains("-map 0:v:0 -map 1:a:0 -c:a aac", with);
+            Assert.DoesNotContain("dshow", with);
 
-            int fcIdx = args.IndexOf("-filter_complex");
-            Assert.True(fcIdx >= 0);
-            Assert.Contains("[1:a:0]volume=0.75[a1];[2:a:0]volume=1[a2];[a1][a2]amix=inputs=2:duration=longest:normalize=0[aout]", args[fcIdx + 1]);
+            List<string> without = FfmpegArgs.Build(q, "libx264", audio: false, "rtmp://example.com/live/k");
+            Assert.Contains("-an", without);
+            Assert.DoesNotContain("pipe:0", without);
         }
 
         [Fact]
